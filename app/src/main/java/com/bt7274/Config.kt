@@ -1,0 +1,100 @@
+package com.bt7274
+
+import android.content.Context
+import android.content.SharedPreferences
+import de.robv.android.xposed.XSharedPreferences
+
+/**
+ * BT7274（Better TIM）— 各子模块彼此独立，任一模块失败不影响其余模块。
+ * 运行时读取 LSPosed 共享偏好；读取失败一律回落到下方安全默认值。
+ */
+object Config {
+    const val TARGET_PKG = "com.tencent.tim"
+
+    private const val PREFS = "bt7274"
+
+    // ---- 模块总开关 ----
+    @Volatile var identity = true          // ① QUA/身份局部伪装
+    @Volatile var featureUnlock = true     // ② 本地灰度开关解锁
+    @Volatile var cardFallback = true      // ③ 卡片外链系统浏览器兜底
+    @Volatile var antiRecall = true        // ④ 消息防撤回
+    @Volatile var arkClickBypass = true    // ⑤ Ark 卡片点击白名单绕过（归档任务已验证）
+    @Volatile var fixWebViewUa = true      // ⑥ WebView UA 去 TIM/MIT 标记 → 年度报告/H5 解禁（归档任务已验证）
+
+    // ---- ① 伪装范围（分级，默认只动 QUA 版本串）----
+    @Volatile var spoofQua = true          // 只改版本段/build/渠道，风险最低
+    @Volatile var spoofAppId = false       // 改 AppID：涉及票据，默认关闭
+    @Volatile var spoofOnlyOutsideAuth = true // 真时，登录/鉴权栈不动 AppID
+
+    // ---- ② 细项 ----
+    @Volatile var unlockMiniApp = true
+
+    // ---- ④ ----
+    @Volatile var keepRecallContent = true
+    @Volatile var recallTipRewrite = true
+    @Volatile var blockLegacyRevoke = true   // QAuxiliary 方案：直接阻断经典层撤回处理器
+    @Volatile var debugLog = true
+
+    // ---- ⑥ TIM 内部增强（移植自 QAuxiliary 的 TIM 专用 Hook）----
+    @Volatile var timMineEntry = true          // TIM「我」页注入 BT7274 入口（TimMineAddPdFunc）
+    @Volatile var profileSelectable = true     // 资料卡文字可选中（TimProfileSelectable）
+    @Volatile var suppressUpdateDialog = true  // 屏蔽升级弹窗（AntiUpdate 子集）
+
+    // ---- ⑦ 更多 QAuxiliary 移植（v1.6）----
+    @Volatile var unlockLeftSlip = true          // 允许各种消息左滑回复（UnlockLeftSlipLimit）
+    @Volatile var hideQZoneAd = true             // 隐藏空间推荐广告（HideQZoneAD）
+    @Volatile var autoSendOriginalPhoto = true   // 聊天自动发送原图（AutoSendOriginalPhoto）
+    @Volatile var hideQZoneVipTip = false        // 隐藏空间 VIP 提示（副作用：小眼睛动画消失）
+    @Volatile var channelProxyBlock = false      // 拦截 trpc.o3.* 环境检测上报（实验性，默认关）
+    @Volatile var accurateGagTime = true         // 被禁言剩余时间精确到秒（ShowAccurateGaggedTime）
+    @Volatile var galleryTransparentBg = true    // 聊天看图透明背景（GalleryBgHook）
+    @Volatile var chatInputHint = true           // 输入框提示文字（ChatInputHint）
+    @Volatile var hideTabUnread = true           // 隐藏底栏未读消息数（HideFrameTabUnreadMsgCount）
+    @Volatile var flashPicAsImage = true         // 以图片方式打开闪照（FlashPicHook）
+
+    private var prefs: XSharedPreferences? = null
+
+    fun init(modulePath: String?) {
+        try {
+            val p = XSharedPreferences("com.bt7274", PREFS)
+            try { p.makeWorldReadable() } catch (_: Throwable) {}
+            prefs = p
+            identity = p.getBoolean("identity", identity)
+            featureUnlock = p.getBoolean("featureUnlock", featureUnlock)
+            cardFallback = p.getBoolean("cardFallback", cardFallback)
+            antiRecall = p.getBoolean("antiRecall", antiRecall)
+            arkClickBypass = p.getBoolean("arkClickBypass", arkClickBypass)
+            fixWebViewUa = p.getBoolean("fixWebViewUa", fixWebViewUa)
+            spoofQua = p.getBoolean("spoofQua", spoofQua)
+            spoofAppId = p.getBoolean("spoofAppId", spoofAppId)
+            spoofOnlyOutsideAuth = p.getBoolean("spoofOnlyOutsideAuth", spoofOnlyOutsideAuth)
+            unlockMiniApp = p.getBoolean("unlockMiniApp", unlockMiniApp)
+            keepRecallContent = p.getBoolean("keepRecallContent", keepRecallContent)
+            recallTipRewrite = p.getBoolean("recallTipRewrite", recallTipRewrite)
+            blockLegacyRevoke = p.getBoolean("blockLegacyRevoke", blockLegacyRevoke)
+            debugLog = p.getBoolean("debugLog", debugLog)
+            timMineEntry = p.getBoolean("timMineEntry", timMineEntry)
+            profileSelectable = p.getBoolean("profileSelectable", profileSelectable)
+            suppressUpdateDialog = p.getBoolean("suppressUpdateDialog", suppressUpdateDialog)
+            unlockLeftSlip = p.getBoolean("unlockLeftSlip", unlockLeftSlip)
+            hideQZoneAd = p.getBoolean("hideQZoneAd", hideQZoneAd)
+            autoSendOriginalPhoto = p.getBoolean("autoSendOriginalPhoto", autoSendOriginalPhoto)
+            hideQZoneVipTip = p.getBoolean("hideQZoneVipTip", hideQZoneVipTip)
+            channelProxyBlock = p.getBoolean("channelProxyBlock", channelProxyBlock)
+            accurateGagTime = p.getBoolean("accurateGagTime", accurateGagTime)
+            galleryTransparentBg = p.getBoolean("galleryTransparentBg", galleryTransparentBg)
+            chatInputHint = p.getBoolean("chatInputHint", chatInputHint)
+            hideTabUnread = p.getBoolean("hideTabUnread", hideTabUnread)
+            flashPicAsImage = p.getBoolean("flashPicAsImage", flashPicAsImage)
+        } catch (t: Throwable) {
+            L.log("Config.init fallback: $t")
+        }
+    }
+
+    fun reload() = init(null)
+
+    /** 供模块 UI 写入（同一 prefs 文件）；可读性由 UI 侧调用 makeWorldReadable 处理 */
+    fun edit(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    const val PREFS_NAME = PREFS
+}

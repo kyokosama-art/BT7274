@@ -1,0 +1,53 @@
+# NOTICE — 第三方来源与许可
+
+BT7274（Better TIM）自 v1.4 起以 **AGPL-3.0-only** 发布（见 `LICENSE`），因为部分实现参考/移植自 **QAuxiliary**，其代码与许可要求如下。
+
+## QAuxiliary
+
+- 项目：QAuxiliary — An Xposed module for QQ/TIM
+- 仓库：<https://github.com/cinit/QAuxiliary>
+- 本次参考的提交：`a8a661eb9e5b55e779e5939d2e05800311caa1e1`（`main`，2026-12-10 拉取）
+- 版权：Copyright (C) 2019-2026 QAuxiliary developers / qwq233@qwq2333.top 等，详见各源文件头
+- 许可：源文件头声明为 **GNU Affero General Public License v3.0 or later**，并附 **QAuxiliary 通用许可协议 v2（EULA）**；协议原文副本见 `LICENSE-QAUXILIARY.md`。该协议限制商业使用，并要求修改作品沿用同一协议、保留署名并声明修改。
+
+### BT7274 中参考/移植自 QAuxiliary 的部分
+
+| BT7274 文件 | QAuxiliary 来源 | 使用方式与修改说明 |
+|---|---|---|
+| `app/src/main/java/com/bt7274/hooks/AntiRecallHook.kt`（`installClassicRevoke` 的 `blockLegacyRevoke` 分支） | `app/src/main/java/cc/ioctl/hook/msg/RevokeMsgHook.java`（`initOnce()` 的 legacy hook：`hookBefore` → `param.setResult(null)`、遍历/清空 `ArrayList<RevokeMsgInfo>`） | 移植了"在经典层 `QQMessageFacade` 的 `void(ArrayList<boolean>)` 处理器前直接阻断并清空列表"的思路与做法；**未**移植其 native 钩子、Protobuf 解析、灰条构造（GreyTipBuilder）与配置 UI。BT7274 中的版本用 Kotlin 重写，加入 `blockLegacyRevoke` 开关与日志。 |
+| `app/src/main/java/com/bt7274/hooks/ArkClickHook.kt` | `app/src/main/java/io/github/relimus/hook/TIMCardShareClickable.kt` | 钩点相同（`com.tencent.mobileqq.aio.msglist.holder.component.ark.d#a` 返回 true）。BT7274 版本来自归档任务实测，现与 QAuxiliary 交叉验证；未复制其框架代码。 |
+| `app/src/main/java/com/bt7274/hooks/CardFallbackHook.kt` | `app/src/main/java/me/singleneuron/hook/decorator/MiniAppToStruckMsg.kt` | 采用其总结的卡片 JSON 字段名知识：QQ 小程序 `meta.detail_1.qqdocurl/url`、微信小程序 `meta.miniapp.jumpUrl`；实现为独立编写。 |
+| `app/src/main/java/com/bt7274/hooks/TimEntryHook.kt`（v1.5） | `app/src/main/java/me/hd/hook/TimMineAddPdFunc.kt` | 移植「在 TIM『我』页二维码旁注入入口」的 Hook 点与布局思路（`com.tencent.mobileqq.activity.tim.mine.e` 构造 after → binding.a 根布局 + binding.d 二维码 ImageView + ConstraintSet 约束）。修改：入口文字改为 `BT7274`，点击改为启动 `com.bt7274.ui.MainActivity`；原版直接引用 AndroidX 类型，本实现改用反射以去掉 AndroidX 编译依赖。 |
+| `app/src/main/java/com/bt7274/hooks/TimProfileSelectableHook.kt`（v1.5） | `app/src/main/java/com/xiaoniu/hook/TimProfileSelectable.kt` | 移植其 TIM 4.0.95+ 分支：hook `com.tencent.mobileqq.profilecard.ProfileCellView` 全部构造器 after → `mTvProfileContent.setTextIsSelectable(true)`。 |
+| `app/src/main/java/com/bt7274/hooks/AntiUpdateHook.kt`（v1.5） | `app/src/main/java/cc/ioctl/hook/misc/AntiUpdate.kt` | 只移植其 `ConfigHandler` 里 `void(UpgradeDetailWrapper)` 候选方法 before `setResult(null)` 的部分（抑制升级详情/弹窗）；**未**移植 hook `UpgradeController` 全部 void/boolean 方法与 `UpgradeBannerProcessor` 的宽范围逻辑。 |
+| `app/src/main/java/com/bt7274/hooks/UnlockLeftSlipHook.kt`（v1.6） | `app/src/main/java/cc/hicore/hook/UnlockLeftSlipLimit.java` | 移植 TIM≥4.0.95 分支：`ArkHelperImpl.isSupportReply(String,String,String)` → true。 |
+| `app/src/main/java/com/bt7274/hooks/QZoneAdHook.kt`（v1.6） | `app/src/main/java/io/github/relimus/hook/HideQZoneAD.kt` | 移植 TIM 分支：`QZoneAdFeedDataExtKt.isShowingRecommendAd(BusinessFeedData)` before → true。 |
+| `app/src/main/java/com/bt7274/hooks/AutoSendOriginalPhotoHook.kt`（v1.6） | `app/src/main/java/xyz/nextalone/hook/AutoSendOriginalPhoto.kt` | 移植 TIM≥4.0.95 分支：`PhotoPanelVB.Q0()` after 调 `s(true)`；`qbasealbum.model.Config.z()` → true。 |
+| `app/src/main/java/com/bt7274/hooks/QZoneVipTipHook.kt`（v1.6） | `app/src/main/java/io/github/relimus/hook/HideQZoneVipTip.kt` | 移植两个 header 类构造器 after 把字段 `h` 置 null；默认关闭。 |
+| `app/src/main/java/com/bt7274/hooks/ChannelProxyHook.kt`（v1.6） | `app/src/main/java/awoo/linwenxuan04/hook/ChannelProxyHook.kt` | 移植 `ChannelProxyExt.sendMessage(String,[BJ)V` 替换为空实现并记日志；仅在 `:MSF`，默认关闭（上游警告新版启用可能导致账号异常）。 |
+| `app/src/main/java/com/bt7274/hooks/ShowAccurateGaggedTimeHook.kt`（v1.6） | `app/src/main/java/cc/hicore/hook/ShowAccurateGaggedTime.java` | 移植 TIM≥4.0.95 分支：`TroopGagUtils.remainingTimeToStringCountDown(long)` before 返回自算时间串（含 `secondToTime` 的 Kotlin 重写）。 |
+| `app/src/main/java/com/bt7274/hooks/GalleryBgHook.kt`（v1.6） | `app/src/main/java/cc/ioctl/hook/chat/GalleryBgHook.java` | 只移植 TIM 4.x 走的 `RFWLayerAnimPart.updateBackgroundAlpha(int)` before 置 0；未移植其 QQ 旧画廊/DexKit 分支。 |
+| `app/src/main/java/com/bt7274/hooks/ChatInputHintHook.kt`（v1.6） | `app/src/main/java/xyz/nextalone/hook/ChatInputHint.kt` | 移植 TIM≥4.0.95 分支：`TimAIOInputSimpleUIVBDelegate.B()` after 找唯一 EditText 字段设置 hint；原版提示语由配置 UI 自定义，本实现固定为“输入消息…”。 |
+| `app/src/main/java/com/bt7274/hooks/HideFrameTabUnreadHook.kt`（v1.8） | `app/src/main/java/xyz/nextalone/hook/HideFrameTabUnreadMsgCount.kt` | 移植 TIM≥4.0.95 分支的两处：`TabFrameControllerImpl.updateRedTouch` 置空；`FrameControllerInjectImpl.b(QUIBadge,int,String,int,int)` 置空（原版用 DexKit 目标 `CFrameControllerInjectImpl` 定位，本实现直接按已核实的签名定位）。 |
+| `app/src/main/java/com/bt7274/hooks/FlashPicHook.kt`（v1.8） | `app/src/main/java/cc/ioctl/hook/msg/FlashPicHook.java` | 只移植 NT / TIM≥4.0.95 分支：`AIOMsgItem.getMsgRecord()` after 清除 `MsgRecord.subMsgType` 的 0x2000 闪照位；未移植其旧 QQ 的 DexKit/Gallery 分支与 `NT_remember` 标记。 |
+
+### QAuxiliary 中评估过但未纳入的实现（供后续参考）
+
+- `RevokeMsgHook` 的 NT 内核完整方案（native `nativeInitNtKernelRecallMsgHookV1p2` + `onMsfPush` Protobuf 解析 + `GreyTipBuilder`）依赖其 JNI 原生库与生成的 protobuf 类，移植成本高，未纳入。
+- `MiniAppToStruckMsg`（小程序分享转可点击文本，依赖其 `ItemBuilderFactoryHook` 装饰器框架）、`HideMsgListGuild`（隐藏频道）、`RevokeGuildMsg`（频道防撤回，且上游标注 `!isTim()`）未纳入。
+- 仅适用于 TIM 3.x 的 `TimReplyMsgMenu` / `FxxkPasteHereForTIM` / `RemoveTIMOpenContactTip` / `FxxkGroupChangeNotificationTipsForTIM` / `TimRemoveToastTips` 未移植（TIM 4.1.0.4050 类名/版本不匹配）。
+- `TimBarAddEssenceHook`（群标题栏精华入口，依赖其 `SessionHooker` 框架）未纳入。
+- v1.8 已补入 `HideFrameTabUnreadMsgCount`（用已核实的 `FrameControllerInjectImpl.b` 签名替代 DexKit 目标）与 `FlashPicHook` 的 TIM 分支。
+- 第二组中仍未移植的项：`Emoji2Sticker`、`SendPangu`、`ShowMsgCount`、`MultiActionHook`、`PromptForNoSeqMessage`、`GagInfoDisclosure` 依赖 QAuxiliary 构建期生成的 DexKit 目标类（如 `EmoMsgUtils_isSingleLottie_QQNT`、`AIOTextElementCtor`、`CCustomWidgetUtil_updateCustomNoteTxt_NT`、`NBaseChatPie_createMulti`、`CMessageRecordFactory` 等，仓库源码树中不存在这些生成文件），或依赖其 `NtGrayTipHelper`/`BaseBubbleBuilderHook` 框架；`SimplifyChatLongItem` / `SimplifyContactTabs` / `SimplifyEmoPanel` / `SimplifyRecentDialog` 依赖其多选偏好 UI（`MultiItemDelayableHook`），尚未做简化定值版。
+
+## Material3TIM（设计灵感，未复制代码）
+
+- 项目：Material3TIM — Delicious Material 3 Expressive (and MIUIX) UI for NT TIM
+- 仓库：<https://github.com/linx3141/Material3TIM>
+- 许可：GPL-3.0
+- 用途：v1.9 的 BT7274 设置面板与 TIM「我」页入口的视觉风格参考了其 Material 3 Expressive / KernelSU Manager 风格（大圆角、色调卡片、单一强调色、Expressive 开关、胶囊入口）。它是基于 Jetpack Compose 的整套 TIM UI 替换，而 BT7274 是零 AndroidX/Compose 依赖的纯平台 View 模块，因此**没有复制其任何代码或资源**，仅借鉴设计语言。
+
+## 声明
+
+- BT7274 与 QAuxiliary、Material3TIM、腾讯均无关联。
+- 若移除上述 QAuxiliary 相关实现，BT7274 的其余原创部分可另行以 MIT 发布；当前合并分发版本以 `LICENSE`（AGPL-3.0）+ `LICENSE-QAUXILIARY.md` 为准。
