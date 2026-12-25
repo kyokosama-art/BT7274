@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.9-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v2.4-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -40,6 +40,11 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * **经典层直接阻断**：移植 QAuxiliary `RevokeMsgHook` 的做法，在 `QQMessageFacade` 的撤回处理器前 `setResult(null)` 并清空列表。
   * **克制的灰条提示**：文案显示为“对方尝试撤回此消息”。
 
+* 🧩 **小程序增强**
+  * **分享卡变文本链接**：收到的小程序分享卡（`com.tencent.miniapp*`）若不是游戏小程序且带 http(s) 链接，会替换成“标题 + 链接”的普通文本消息，不再是 Ark 小程序卡片。
+  * **点击直接走系统浏览器**：拦截小程序卡片点击，从 `meta.detail_1.qqdocurl / url` 或 `meta.miniapp.jumpUrl` 取 http(s) 链接交给系统浏览器；游戏小程序与只有 `mqqapi://` 的卡片保持原样。
+  * **发送侧分享转链接**：分享跳转时把 `mqqapi://share/to_fri` 的 Base64 标题 / 描述 / 链接改写成普通文本分享。
+
 * 🎭 **身份与兼容**
   * **QUA 版本串伪装**：对外上报 `V1_AND_SQ_9.5.0_17430_YYB_D`；QUA 是版本串，不参与登录票据。
   * **局部 AppID 伪装（可选，默认关）**：仅在非登录调用栈把 AppID 伪装成 QQ；wtlogin / A2 / D2 仍用 TIM 原生身份。
@@ -59,13 +64,17 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * **被禁言剩余时间精确到秒**。
   * **隐藏底栏未读消息数**。
   * **隐藏 QQ 空间 / 好友动态广告**。
+  * **放开数量限制**：移除选图 20 张限制、去除转发 9 名联系人限制。
+  * **更多清洁项**：移除消息列表顶栏横幅广告、隐藏空间动态顶部横幅、禁用左滑回复震动、自动去掉 apk 文件名后的 `.1`、精简陌生人资料卡关系标识、禁用崩溃日志上报。
+  * **群组增强**：群成员资料卡入群时间精确到日（`yyyy年MM月dd日加入该群`）；@ 列表按群主 → 管理员 → 机器人 → 普通成员排序。
+  * **群头衔 / 成员等级标识解锁**：对照 QQ 与 TIM 的差异，强制放行 `isAllowDisplayInAIO` 的全部过滤器，并把 `isNewRealLevelGrayTroop` 灰度判定（服务层 / 工具层 / 配置层）置为 true，让群成员等级、群头衔标识按 QQ 的逻辑显示。
 
 * 🧼 **守住清爽底线**
   * 只做点状开关，不做全局 `returnConstant(true)`，**不开启**开屏广告、短视频 / 小世界入口、花哨气泡装扮。
   * 可选（默认关闭）：隐藏空间头像下 VIP 提示（副作用：小眼睛动画消失）、拦截 `trpc.o3.*` 环境检测上报（上游警告新版可能风控）。
 
 <details>
-<summary><b>📦 查看全部 19 个 Hook 模块</b></summary>
+<summary><b>📦 查看全部 32 个 Hook 模块</b></summary>
 
 | # | 模块 | 作用 | 默认 |
 |---|---|---|---|
@@ -88,6 +97,19 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 | ⑰ | `ChatInputHintHook` | 输入框提示文字 | 开 |
 | ⑱ | `HideFrameTabUnreadHook` | 隐藏底栏未读消息数 | 开 |
 | ⑲ | `FlashPicHook` | 以图片方式打开闪照 | 开 |
+| ⑳ | `MiniAppHook` | 小程序卡片转文本链接 / 点击用系统浏览器打开（游戏小程序除外） | 开 |
+| ㉑ | `NoAppletHook` | 发送侧小程序分享转文本链接（`JumpActivity`） | 开 |
+| ㉒ | `RemoveSelectedMediaHook` | 移除选图 20 张限制 | 开 |
+| ㉓ | `RemoveShareLimitHook` | 去除转发 9 名联系人限制 | 开 |
+| ㉔ | `RemoveDotOneHook` | 自动移除 apk 文件后的 `.1` | 开 |
+| ㉕ | `DisableCrashReportHook` | 禁用崩溃日志上报 | 开 |
+| ㉖ | `RemoveQbossAdHook` | 移除消息列表顶栏横幅广告 | 开 |
+| ㉗ | `DisableLeftSwipeVibrateHook` | 禁用左滑回复震动 | 开 |
+| ㉘ | `HideQZoneBannerHook` | 隐藏空间动态顶部横幅 | 开 |
+| ㉙ | `OffRelationshipHook` | 精简陌生人资料卡关系标识 | 开 |
+| ㉚ | `FullTroopJoinTimeHook` | 显示完整群成员入群时间（精确到日） | 开 |
+| ㉛ | `SortAtListHook` | @ 列表群主 / 管理员优先排序 | 开 |
+| ㉜ | `TroopTitleUnlockHook` | 强制显示群成员等级 / 群头衔标识（`isAllowDisplayInAIO` + 灰度全放行，带诊断日志） | 开 |
 
 </details>
 
@@ -103,7 +125,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
-最新版本 **v1.9**（`versionCode 10`）：`BT7274-v1.9.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。
+最新版本 **v2.4**（`versionCode 15`）：`BT7274-v2.4.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。
 
 ## 🚀 使用方法
 
@@ -114,7 +136,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 步骤：
 
-1. 安装 `BT7274-v1.9.apk`（如装过旧的 `com.timunlock`，先卸载它）。
+1. 安装 `BT7274-v2.4.apk`（如装过旧的 `com.timunlock`，先卸载它）。
 2. 打开 LSPosed 管理器 → 模块 → 启用 **BT7274**；作用域**只勾选** `com.tencent.tim`。
 3. 强制停止 TIM 后重新打开（身份配置与大部分 Hook 只在 TIM 启动时装配）。
 4. 打开设置面板有两种方式：

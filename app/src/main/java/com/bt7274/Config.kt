@@ -52,6 +52,28 @@ object Config {
     @Volatile var hideTabUnread = true           // 隐藏底栏未读消息数（HideFrameTabUnreadMsgCount）
     @Volatile var flashPicAsImage = true         // 以图片方式打开闪照（FlashPicHook）
 
+    // ---- ⑧ 小程序增强（v2.0）----
+    @Volatile var miniAppToLink = true           // 接收侧：小程序卡片转文本链接（游戏小程序除外）
+    @Volatile var miniAppBrowser = true          // 点击侧：小程序卡片直接用系统浏览器打开（游戏小程序除外）
+
+    // ---- ⑨ 更多 QAuxiliary 移植（v2.1）----
+    @Volatile var noApplet = true                // 发送侧：分享跳转转文本链接（NoApplet）
+    @Volatile var removeSelectedMediaLimit = true // 移除选图 20 张限制（RemoveSelectedMedia）
+    @Volatile var removeShareLimit = true        // 去除转发 9 人限制（RemoveShareLimit）
+    @Volatile var disableCrashReport = true      // 禁用崩溃日志上报（DisableQQCrashReportManager）
+    @Volatile var removeQbossAd = true           // 移除消息列表顶栏横幅广告（RemoveQbossAD）
+    @Volatile var disableLeftSwipeVibrate = true // 禁用左滑回复震动（DisableLeftSwipeReplyVibrate）
+    @Volatile var hideQZoneBanner = true         // 隐藏空间动态顶部横幅（HideQZoneGuidePublishMoodBanner）
+    @Volatile var removeDotOne = true            // 自动移除 apk 文件后的 .1（RemoveDotOne）
+    @Volatile var offRelationship = true         // 精简陌生人资料卡关系标识（OffRelationshipIdentification）
+
+    // ---- ⑩ 群组增强（v2.2）----
+    @Volatile var fullTroopJoinTime = true        // 显示完整群成员入群时间（精确到日）
+    @Volatile var sortAtList = true               // @ 列表群主/管理员优先排序
+
+    // ---- ⑪ 群头衔与成员等级（v2.3，QQ × TIM 差异对照）----
+    @Volatile var unlockTroopTitles = true        // 放行群成员等级/群头衔的灰度过滤（TroopMemberLevel 灰度恒 true）
+
     private var prefs: XSharedPreferences? = null
 
     fun init(modulePath: String?) {
@@ -86,6 +108,20 @@ object Config {
             chatInputHint = p.getBoolean("chatInputHint", chatInputHint)
             hideTabUnread = p.getBoolean("hideTabUnread", hideTabUnread)
             flashPicAsImage = p.getBoolean("flashPicAsImage", flashPicAsImage)
+            miniAppToLink = p.getBoolean("miniAppToLink", miniAppToLink)
+            miniAppBrowser = p.getBoolean("miniAppBrowser", miniAppBrowser)
+            noApplet = p.getBoolean("noApplet", noApplet)
+            removeSelectedMediaLimit = p.getBoolean("removeSelectedMediaLimit", removeSelectedMediaLimit)
+            removeShareLimit = p.getBoolean("removeShareLimit", removeShareLimit)
+            disableCrashReport = p.getBoolean("disableCrashReport", disableCrashReport)
+            removeQbossAd = p.getBoolean("removeQbossAd", removeQbossAd)
+            disableLeftSwipeVibrate = p.getBoolean("disableLeftSwipeVibrate", disableLeftSwipeVibrate)
+            hideQZoneBanner = p.getBoolean("hideQZoneBanner", hideQZoneBanner)
+            removeDotOne = p.getBoolean("removeDotOne", removeDotOne)
+            offRelationship = p.getBoolean("offRelationship", offRelationship)
+            fullTroopJoinTime = p.getBoolean("fullTroopJoinTime", fullTroopJoinTime)
+            sortAtList = p.getBoolean("sortAtList", sortAtList)
+            unlockTroopTitles = p.getBoolean("unlockTroopTitles", unlockTroopTitles)
         } catch (t: Throwable) {
             L.log("Config.init fallback: $t")
         }

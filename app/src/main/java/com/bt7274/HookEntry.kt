@@ -12,16 +12,29 @@ import com.bt7274.hooks.AutoSendOriginalPhotoHook
 import com.bt7274.hooks.CardFallbackHook
 import com.bt7274.hooks.ChannelProxyHook
 import com.bt7274.hooks.ChatInputHintHook
+import com.bt7274.hooks.DisableCrashReportHook
+import com.bt7274.hooks.DisableLeftSwipeVibrateHook
 import com.bt7274.hooks.FeatureUnlockHook
 import com.bt7274.hooks.GalleryBgHook
 import com.bt7274.hooks.HideFrameTabUnreadHook
 import com.bt7274.hooks.FlashPicHook
+import com.bt7274.hooks.FullTroopJoinTimeHook
+import com.bt7274.hooks.HideQZoneBannerHook
 import com.bt7274.hooks.IdentityHook
+import com.bt7274.hooks.MiniAppHook
+import com.bt7274.hooks.NoAppletHook
+import com.bt7274.hooks.OffRelationshipHook
 import com.bt7274.hooks.QZoneAdHook
 import com.bt7274.hooks.QZoneVipTipHook
+import com.bt7274.hooks.RemoveDotOneHook
+import com.bt7274.hooks.RemoveQbossAdHook
+import com.bt7274.hooks.RemoveSelectedMediaHook
+import com.bt7274.hooks.RemoveShareLimitHook
 import com.bt7274.hooks.ShowAccurateGaggedTimeHook
+import com.bt7274.hooks.SortAtListHook
 import com.bt7274.hooks.TimEntryHook
 import com.bt7274.hooks.TimProfileSelectableHook
+import com.bt7274.hooks.TroopTitleUnlockHook
 import com.bt7274.hooks.UnlockLeftSlipHook
 import com.bt7274.hooks.YearReportHook
 
@@ -43,7 +56,7 @@ class HookEntry : IXposedHookLoadPackage {
         val cl = lpparam.classLoader
 
         Config.init(null)
-        L.log("BT7274 v1.9 load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
+        L.log("BT7274 v2.4 load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
                 "card=${Config.cardFallback} recall=${Config.antiRecall} " +
                 "ark=${Config.arkClickBypass} ua=${Config.fixWebViewUa}")
 
@@ -91,10 +104,22 @@ class HookEntry : IXposedHookLoadPackage {
             if (Config.chatInputHint) L.safe("mod:inputhint") { ChatInputHintHook.install(cl) }
             if (Config.hideTabUnread) L.safe("mod:tabunread") { HideFrameTabUnreadHook.install(cl) }
             if (Config.flashPicAsImage) L.safe("mod:flashpic") { FlashPicHook.install(cl) }
+            if (Config.miniAppToLink || Config.miniAppBrowser) L.safe("mod:miniapp") { MiniAppHook.install(cl) }
+            if (Config.noApplet) L.safe("mod:noapplet") { NoAppletHook.install() }
+            if (Config.removeSelectedMediaLimit) L.safe("mod:medialimit") { RemoveSelectedMediaHook.install(cl) }
+            if (Config.removeShareLimit) L.safe("mod:sharelimit") { RemoveShareLimitHook.install(cl) }
+            if (Config.removeQbossAd) L.safe("mod:qboss") { RemoveQbossAdHook.install(cl) }
+            if (Config.disableLeftSwipeVibrate) L.safe("mod:swipevibrate") { DisableLeftSwipeVibrateHook.install(cl) }
+            if (Config.removeDotOne) L.safe("mod:dotone") { RemoveDotOneHook.install(cl) }
+            if (Config.offRelationship) L.safe("mod:offrelation") { OffRelationshipHook.install(cl) }
+            if (Config.fullTroopJoinTime) L.safe("mod:troopjointime") { FullTroopJoinTimeHook.install(cl) }
+            if (Config.sortAtList) L.safe("mod:sortat") { SortAtListHook.install(cl) }
+            if (Config.unlockTroopTitles) L.safe("mod:trooprank") { TroopTitleUnlockHook.install(cl) }
         }
         if (isMain || isQzone) {
             if (Config.hideQZoneAd) L.safe("mod:qzonead") { QZoneAdHook.install(cl) }
             if (Config.hideQZoneVipTip) L.safe("mod:qzviptip") { QZoneVipTipHook.install(cl) }
+            if (Config.hideQZoneBanner) L.safe("mod:qzonebanner") { HideQZoneBannerHook.install(cl) }
         }
         if (isMain || proc.endsWith(":peak")) {
             if (Config.autoSendOriginalPhoto) L.safe("mod:origphoto") { AutoSendOriginalPhotoHook.install(cl) }
@@ -103,6 +128,10 @@ class HookEntry : IXposedHookLoadPackage {
         // ⑭ 环境检测包拦截：只在 MSF 进程；默认关闭
         if (proc.endsWith(":MSF") && Config.channelProxyBlock) {
             L.safe("mod:channelproxy") { ChannelProxyHook.install(cl) }
+        }
+        // 崩溃上报可能在任意进程触发，按 QAux 的 PROC_ANY 在所有进程都尝试安装
+        if (Config.disableCrashReport) {
+            L.safe("mod:crashreport") { DisableCrashReportHook.install(cl) }
         }
         if (Config.antiRecall && (isMain || isNet)) {
             // Application 早于 NT 初始化，确保防撤回钩子在 MsgRecord 首次被读之前生效

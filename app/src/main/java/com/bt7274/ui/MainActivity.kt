@@ -106,6 +106,28 @@ class MainActivity : Activity() {
             Row("hideTabUnread", "隐藏底栏未读消息数", "隐藏消息列表底栏的未读数字角标"),
             Row("flashPicAsImage", "以图片方式打开闪照", "清除 MsgRecord.subMsgType 的 8192 闪照位"))
 
+        section(content, "⑧ 小程序 → 浏览器 / 链接",
+            Row("miniAppToLink", "小程序分享卡转为文本链接", "接收到的 QQ / 微信小程序卡片显示为「标题 + https 链接」，不再是 Ark 小程序卡片；游戏小程序保留原样"),
+            Row("miniAppBrowser", "点击小程序卡片直接用系统浏览器打开", "拦截小程序卡片点击，取 meta 里的 http(s) 链接交给系统浏览器；游戏小程序与只有 mqqapi:// 的卡片不处理"))
+
+        section(content, "⑨ 更多 QAuxiliary 移植（v2.1）",
+            Row("noApplet", "小程序分享转链接（发送侧）", "JumpActivity 收到分享跳转时把 mqqapi://share/to_fri 的 Base64 标题/描述/链接改写成 text/plain 文本分享"),
+            Row("removeSelectedMediaLimit", "移除选择媒体 20 张限制", "SelectedMediaViewModel.V() 恒为 true，可选更多图片/视频"),
+            Row("removeShareLimit", "去除转发 9 名联系人限制", "绕过 ForwardRecentActivity.add2ForwardTargetList 的 9 人上限"),
+            Row("removeQbossAd", "移除消息列表顶栏横幅广告", "VasADBannerManager + RenewalsBannerProcessor 双拦截"),
+            Row("disableLeftSwipeVibrate", "禁用左滑回复震动", "AIOConfigImpl / AIOConfigNtImpl.canSwipeReplyVibrate → false"),
+            Row("hideQZoneBanner", "隐藏空间动态顶部横幅", "QZoneGuidePublishMoodBanner.h 置空"),
+            Row("removeDotOne", "自动移除 apk 文件后的 .1", "FileElement.getFileName 读到 .1 后缀时剥掉"),
+            Row("offRelationship", "精简陌生人资料卡关系标识", "ProfileInStepComponent.onDataUpdate 后隐藏 RFWCardListView 及其容器"),
+            Row("disableCrashReport", "禁用崩溃日志上报", "拦截 QQCrashReportManager 的崩溃上报入口，避免日志携带模块信息"))
+
+        section(content, "⑩ 群组增强（v2.2）",
+            Row("fullTroopJoinTime", "显示完整群成员入群时间", "群成员资料卡的入群时间从“xxxx年加入该群”补全为“yyyy年MM月dd日加入该群”"),
+            Row("sortAtList", "@ 列表群主 / 管理员优先排序", "群主排最前，其次是管理员，再是机器人、普通成员"))
+
+        section(content, "⑪ 群头衔与成员等级（v2.3）",
+            Row("unlockTroopTitles", "显示群成员等级 / 群头衔标识", "对照 QQ：TIM 的 isNewRealLevelGrayTroop 受灰名单限制、QQ 工具方法恒 true；本项放行 TIM 服务层/工具层/配置层的灰度过滤，让群成员等级、头衔等标识按 QQ 逻辑显示"))
+
         content.addView(buildFooter())
 
         val scroll = ScrollView(this).apply {
@@ -171,8 +193,8 @@ class MainActivity : Activity() {
     }
 
     private fun countRows(): Int {
-        // 各 section 的 Row 数量固定为 4+2+2+1+5+3+10
-        return 27
+        // 各 section 的 Row 数量固定为 4+2+2+1+5+3+10+2+9+2+1
+        return 41
     }
 
     private fun buildHint(): View = TextView(this).apply {
