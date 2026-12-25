@@ -56,7 +56,7 @@ class HookEntry : IXposedHookLoadPackage {
         val cl = lpparam.classLoader
 
         Config.init(null)
-        L.log("BT7274 v2.4 load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
+        L.log("BT7274 v2.8 load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
                 "card=${Config.cardFallback} recall=${Config.antiRecall} " +
                 "ark=${Config.arkClickBypass} ua=${Config.fixWebViewUa}")
 

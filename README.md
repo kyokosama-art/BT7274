@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v2.4-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v2.8-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -67,7 +67,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * **放开数量限制**：移除选图 20 张限制、去除转发 9 名联系人限制。
   * **更多清洁项**：移除消息列表顶栏横幅广告、隐藏空间动态顶部横幅、禁用左滑回复震动、自动去掉 apk 文件名后的 `.1`、精简陌生人资料卡关系标识、禁用崩溃日志上报。
   * **群组增强**：群成员资料卡入群时间精确到日（`yyyy年MM月dd日加入该群`）；@ 列表按群主 → 管理员 → 机器人 → 普通成员排序。
-  * **群头衔 / 成员等级标识解锁**：对照 QQ 与 TIM 的差异，强制放行 `isAllowDisplayInAIO` 的全部过滤器，并把 `isNewRealLevelGrayTroop` 灰度判定（服务层 / 工具层 / 配置层）置为 true，让群成员等级、群头衔标识按 QQ 的逻辑显示。
+  * **群头衔 / 成员等级标识解锁**：强制放行 `isAllowDisplayInAIO`、`isNewRealLevelGrayTroop`、`extDBInfo` 群等级开关；对普通成员仍为空的 `MemberLevelInfo` 补上 `rankTitle`（专属头衔 → `LV{newRealLevel}` → “群成员”，不再误用内部 `level=10315`）并强制 `AIOTroopMemberLevelBlock` 绑定；`c.i()` 缓存更新后补发 `sendMemberLevelUpdateEvent`，解决先绑定行漏刷新导致的“头衔时有时无”。
 
 * 🧼 **守住清爽底线**
   * 只做点状开关，不做全局 `returnConstant(true)`，**不开启**开屏广告、短视频 / 小世界入口、花哨气泡装扮。
@@ -109,7 +109,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 | ㉙ | `OffRelationshipHook` | 精简陌生人资料卡关系标识 | 开 |
 | ㉚ | `FullTroopJoinTimeHook` | 显示完整群成员入群时间（精确到日） | 开 |
 | ㉛ | `SortAtListHook` | @ 列表群主 / 管理员优先排序 | 开 |
-| ㉜ | `TroopTitleUnlockHook` | 强制显示群成员等级 / 群头衔标识（`isAllowDisplayInAIO` + 灰度全放行，带诊断日志） | 开 |
+| ㉜ | `TroopTitleUnlockHook` | 强制显示群成员等级 / 群头衔标识（灰度/过滤器/`extDBInfo` 全放行 + 空 `MemberLevelInfo` 补头衔 + 强制 Block 绑定） | 开 |
 
 </details>
 
@@ -125,7 +125,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
-最新版本 **v2.4**（`versionCode 15`）：`BT7274-v2.4.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。
+最新版本 **v2.8**（`versionCode 19`）：`BT7274-v2.8.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。
 
 ## 🚀 使用方法
 
@@ -136,7 +136,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 步骤：
 
-1. 安装 `BT7274-v2.4.apk`（如装过旧的 `com.timunlock`，先卸载它）。
+1. 安装 `BT7274-v2.8.apk`（如装过旧的 `com.timunlock`，先卸载它）。
 2. 打开 LSPosed 管理器 → 模块 → 启用 **BT7274**；作用域**只勾选** `com.tencent.tim`。
 3. 强制停止 TIM 后重新打开（身份配置与大部分 Hook 只在 TIM 启动时装配）。
 4. 打开设置面板有两种方式：
