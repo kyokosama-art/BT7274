@@ -6,6 +6,16 @@ object Changelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            37L, "5.1.2", "二级页返回键居中 + 组件对齐审查",
+            """
+            • 修复二级页面（功能详情、群接龙）返回键图标贴在圆形遮罩左上角的问题：backButton 改用 FrameLayout.LayoutParams(22dp, 22dp, Gravity.CENTER) 显式居中；旧版图标偏移约 11dp
+            • iconTile 同步改为显式 FrameLayout.LayoutParams + Gravity.CENTER，不再依赖 FrameLayout 对 LinearLayout.LayoutParams 的隐式转换
+            • 审查全部 FrameLayout 子项、圆形/胶囊按钮、标签、底部 Dock 与悬浮 Dock：按钮文字统一 Gravity.CENTER；纯文字 pill 使用 wrap_content；页面风格选择卡补 Gravity.CENTER_VERTICAL
+            • 保留 5.1.1：QQ 原生群接龙 TeamUp 入口（填 TIM 群号调起 mqqapi://group/group_teamup）、Coolapk 等自定义域名跳转修复（ConfigProvider.resolve 显式组件启动）、Dock 标签居中、周期心跳、独立变更历史、appliedSnapshot、图标修复
+            • 版本 5.1.2（versionCode 37）；更新后请强制停止并重启 TIM
+            """.trimIndent()
+        ),
+        Entry(
             36L, "5.1.1", "原生群接龙（QQ TeamUp）+ 酷安等自定义域名跳转修复",
             """
             • 群接龙改为对接 QQ 原生实现：QQ 中「群接龙」内部名 TeamUp（com.tencent.mobileqq.troop.teamup；Kernel applyTeamUp/getTeamUpList/getTeamUpDetail/postTeamUp 等）；TIM 4.1.0 保留了 TeamUp 页面、Kernel 接口与 mqqapi://group/group_teamup JumpAction，但没放入口

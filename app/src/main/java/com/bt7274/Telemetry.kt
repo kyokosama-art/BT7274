@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  *   后台线程异步发送，失败静默丢弃，绝不影响 TIM。
  */
 object Telemetry {
-    const val MODULE_VERSION = "5.1.1"
+    const val MODULE_VERSION = "5.1.2"
 
     @Volatile private var app: Context? = null
     @Volatile private var proc: String = ""

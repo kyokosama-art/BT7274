@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v5.1.1-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v5.1.2-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -28,7 +28,7 @@
 
 BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与新版手机 QQ 共享同一套 NT 底座，却因为独立的 AppID、QUA 版本串和本地灰度开关被人为阉割。BT7274 保持 TIM 原生清爽的办公 UI，只在进程内做**点状放行**：不改安装包、不破签名、不动登录票据，也不开启开屏广告、短视频、小世界或花哨装扮。
 
-> **当前版本 5.1.1**：在 5.0.0 正式版（五页 UI、主题、备份/预设、真实遥测、appliedSnapshot、独立变更历史、周期心跳、图标与 Dock 修复）基础上，新增**原生群接龙入口**（QQ 内部名 TeamUp；TIM 自带 TeamUp 页面/Kernel 接口与 `mqqapi://group/group_teamup` JumpAction，但没放入口；本版在「群接龙」页填 TIM 群号后可直接调起 TIM 内置 TeamUp 发布页/本群列表；原文本接龙保留备用）并修复**自定义域名规则对酷安等第三方 APP 不可见导致不能跳转**的问题（模块 App 进程 `ConfigProvider.resolve` 解析显式目标 Activity）。详见 `docs/RELEASE_5.0.0.md` 与 **`docs/RELEASE_5.1.1.md`**。
+> **当前版本 5.1.2**：在 5.0.0 正式版（五页 UI、主题、备份/预设、真实遥测、appliedSnapshot、独立变更历史、周期心跳、图标与 Dock 修复）基础上，新增**原生群接龙入口**（QQ 内部名 TeamUp；TIM 自带 TeamUp 页面/Kernel 接口与 `mqqapi://group/group_teamup` JumpAction，但没放入口；本版在「群接龙」页填 TIM 群号后可直接调起 TIM 内置 TeamUp 发布页/本群列表；原文本接龙保留备用），修复**自定义域名规则对酷安等第三方 APP 不可见导致不能跳转**的问题（模块 App 进程 `ConfigProvider.resolve` 解析显式目标 Activity），并修复**二级页面（功能详情 / 群接龙）返回键图标未与圆形遮罩居中对齐**及同类 `FrameLayout` 子项对齐隐患（`backButton`/`iconTile` 显式 `FrameLayout.LayoutParams + Gravity.CENTER`）。详见 **`docs/RELEASE_5.1.2.md`**。
 
 ## ✨ 功能
 

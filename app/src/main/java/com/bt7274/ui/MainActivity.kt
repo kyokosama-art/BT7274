@@ -290,7 +290,9 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
         background = rounded(surfaceLow, dp(999))
         isClickable = true
-        addView(iconImage("ic_arrow_back", dp(22), textMain))
+        // 必须显式用 FrameLayout.LayoutParams + Gravity.CENTER：iconImage 默认返回 LinearLayout.LayoutParams，
+        // FrameLayout 转换后默认 gravity 是 TOP|START，图标会贴在圆的左上角（旧版偏移约 11dp）。
+        addView(iconImage("ic_arrow_back", dp(22), textMain), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         setOnClickListener { onClick() }
     }
 
@@ -3749,6 +3751,7 @@ class MainActivity : Activity() {
         else wrap.addView(sectionHeader("页面风格", "ic_palette", tertiaryContainer, onTertiaryContainer))
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             background = rounded(surface, if (miuix) dp(20) else dp(24), if (miuix) 0 else outline)
             if (!miuix) elevation = dp(1).toFloat()
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -4363,7 +4366,8 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(size, size)
         background = rounded(bg, radius)
         setPadding(pad, pad, pad, pad)
-        addView(iconImage(iconName, size - pad * 2, tint))
+        // 与 backButton 同理：显式居中，避免依赖 FrameLayout 对 LinearLayout.LayoutParams 的隐式转换
+        addView(iconImage(iconName, size - pad * 2, tint), FrameLayout.LayoutParams(size - pad * 2, size - pad * 2, Gravity.CENTER))
     }
 
     private fun buildRow(row: Row, tone: Int): View {
