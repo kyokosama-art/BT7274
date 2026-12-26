@@ -1,6 +1,7 @@
 package com.bt7274.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,7 +15,9 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import com.bt7274.Config
+import com.bt7274.update.GitHubUpdater
 import de.robv.android.xposed.XSharedPreferences
+import java.io.File
 
 /**
  * BT7274 设置面板 —— Material 3 Expressive 风格（纯平台 View 实现，无 AndroidX/Compose 依赖）。
@@ -38,6 +41,13 @@ class MainActivity : Activity() {
     private val warnBg = 0xFFFFF3E0.toInt()
 
     private var toggleCount = 0
+    private lateinit var updateStatus: TextView
+    private lateinit var updateButton: TextView
+    private var checkingUpdate = false
+    private var downloadingUpdate = false
+    private var latestRelease: GitHubUpdater.ReleaseInfo? = null
+    private var pendingApk: File? = null
+    private var pendingInstall = false
 
     private data class Row(
         val key: String,
@@ -64,6 +74,7 @@ class MainActivity : Activity() {
 
         content.addView(buildHeader())
         content.addView(buildHint())
+        content.addView(buildUpdateCard())
 
         section(content, "① 身份伪装",
             Row("identity", "身份伪装总开关", "控制下面三项 QUA / AppID 伪装是否生效"),
@@ -137,6 +148,226 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
         makePrefsWorldReadable()
+        if (savedInstanceState == null && prefs.getBoolean("autoUpdate", true)) {
+            checkForUpdate(false)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val apk = pendingApk
+        if (pendingInstall && apk != null && apk.exists()) {
+            val allowed = try {
+                android.os.Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
+            } catch (_: Throwable) {
+                false
+            }
+            if (allowed) {
+                pendingInstall = false
+                launchInstaller(apk)
+            }
+        }
+    }
+
+    // ---------------- update card ----------------
+
+    private fun buildUpdateCard(): View {
+        val currentName = GitHubUpdater.currentVersionName(this)
+        val currentCode = GitHubUpdater.currentVersionCode(this)
+        val parent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        parent.addView(TextView(this).apply {
+            text = "更新 · GitHub Releases"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(primary)
+            letterSpacing = 0.06f
+            setPadding(dp(6), dp(24), 0, dp(8))
+        })
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surface, dp(24), outline)
+            elevation = dp(1).toFloat()
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+        }
+        card.addView(TextView(this).apply {
+            text = "BT7274 v$currentName  ·  versionCode $currentCode"
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(textMain)
+        })
+        card.addView(TextView(this).apply {
+            text = "更新源：github.com/${GitHubUpdater.REPO}"
+            textSize = 12f
+            setTextColor(textSub)
+            setPadding(0, dp(2), 0, dp(6))
+        })
+        updateStatus = TextView(this).apply {
+            text = "尚未检测更新"
+            textSize = 12.5f
+            setTextColor(textSub)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, 0, 0, dp(10))
+        }
+        card.addView(updateStatus)
+        updateButton = TextView(this).apply {
+            text = "检测更新"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = rounded(primary, dp(999))
+            isClickable = true
+            setOnClickListener { checkForUpdate(true) }
+        }
+        card.addView(updateButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(6)
+        })
+        card.addView(buildRow(Row(
+            "autoUpdate",
+            "自动更新（GitHub）",
+            "启动本面板时自动检测新版本；发现后自动下载并拉起系统安装器确认安装（首次需允许安装未知应用）",
+            def = true
+        )))
+        parent.addView(card)
+        return parent
+    }
+
+    private fun setUpdateStatus(text: String, color: Int) {
+        updateStatus.text = text
+        updateStatus.setTextColor(color)
+    }
+
+    private fun showSimpleDialog(title: String, message: String) {
+        try {
+            AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("知道了", null).show()
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun showUpdateDialog(rel: GitHubUpdater.ReleaseInfo) {
+        val notes = rel.notes.trim().let { if (it.isEmpty()) "作者没有填写更新说明。" else it.take(900) }
+        val msg = "$notes\n\n版本：v${rel.version}\n安装包：${GitHubUpdater.formatSize(rel.apkSize)}"
+        try {
+            AlertDialog.Builder(this)
+                .setTitle("发现新版本 v${rel.version}")
+                .setMessage(msg)
+                .setPositiveButton("立即更新") { _, _ -> startDownload(rel) }
+                .setNegativeButton("稍后", null)
+                .show()
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun checkForUpdate(manual: Boolean) {
+        if (checkingUpdate) return
+        if (downloadingUpdate) {
+            if (manual) showSimpleDialog("正在更新", "安装包正在下载，请稍候…")
+            return
+        }
+        checkingUpdate = true
+        updateButton.isEnabled = false
+        updateButton.alpha = 0.6f
+        setUpdateStatus("正在从 GitHub 检查更新…", textSub)
+        Thread {
+            val res = GitHubUpdater.checkLatest()
+            runOnUiThread {
+                checkingUpdate = false
+                updateButton.isEnabled = true
+                updateButton.alpha = 1f
+                val rel = res.release
+                if (rel == null) {
+                    val err = res.error ?: "未知错误"
+                    setUpdateStatus("检测失败：$err", warn)
+                    if (manual) showSimpleDialog("检测更新", "检测失败：$err")
+                    return@runOnUiThread
+                }
+                val current = GitHubUpdater.currentVersionName(this)
+                if (!GitHubUpdater.isNewer(rel.version, current)) {
+                    latestRelease = null
+                    setUpdateStatus("已是最新版本 v$current", primary)
+                    if (manual) showSimpleDialog("已是最新版本", "当前 v$current 已是最新版本。")
+                    return@runOnUiThread
+                }
+                latestRelease = rel
+                if (rel.apkUrl == null) {
+                    setUpdateStatus("发现 v${rel.version}，但该 Release 没有附带 APK 附件", warn)
+                    if (manual) showSimpleDialog("发现新版本 v${rel.version}", "该 Release 没有上传 APK 附件。\n发布页：${rel.htmlUrl}")
+                    return@runOnUiThread
+                }
+                setUpdateStatus("发现新版本 v${rel.version}（${GitHubUpdater.formatSize(rel.apkSize)}）", primary)
+                if (prefs.getBoolean("autoUpdate", true)) {
+                    startDownload(rel)
+                } else if (manual) {
+                    showUpdateDialog(rel)
+                }
+            }
+        }.start()
+    }
+
+    private fun startDownload(rel: GitHubUpdater.ReleaseInfo) {
+        val url = rel.apkUrl ?: return
+        if (downloadingUpdate) return
+        downloadingUpdate = true
+        updateButton.isEnabled = false
+        updateButton.alpha = 0.6f
+        setUpdateStatus("正在下载 v${rel.version}… 0%", primary)
+        val safeName = rel.apkName?.takeIf { it.matches(Regex("[A-Za-z0-9._-]+\\.apk")) } ?: "BT7274-v${rel.version}.apk"
+        val dest = File(File(filesDir, "updates"), safeName)
+        Thread {
+            try {
+                var lastUi = 0L
+                GitHubUpdater.downloadApk(url, dest) { pct ->
+                    val now = System.currentTimeMillis()
+                    if (pct == 100 || now - lastUi >= 120) {
+                        lastUi = now
+                        runOnUiThread {
+                            if (downloadingUpdate) setUpdateStatus("正在下载 v${rel.version}… $pct%", primary)
+                        }
+                    }
+                }
+                val err = GitHubUpdater.validateDownloadedApk(this, dest)
+                runOnUiThread {
+                    downloadingUpdate = false
+                    updateButton.isEnabled = true
+                    updateButton.alpha = 1f
+                    if (err != null) {
+                        dest.delete()
+                        setUpdateStatus("更新失败：$err", warn)
+                        return@runOnUiThread
+                    }
+                    pendingApk = dest
+                    pendingInstall = true
+                    setUpdateStatus("下载完成，正在打开系统安装器…", primary)
+                    launchInstaller(dest)
+                }
+            } catch (t: Throwable) {
+                runOnUiThread {
+                    downloadingUpdate = false
+                    updateButton.isEnabled = true
+                    updateButton.alpha = 1f
+                    setUpdateStatus("下载失败：${t.message ?: t.javaClass.simpleName}", warn)
+                }
+            }
+        }.start()
+    }
+
+    private fun launchInstaller(file: File) {
+        try {
+            val started = GitHubUpdater.installApk(this, file)
+            if (started) {
+                pendingInstall = false
+                setUpdateStatus("已打开系统安装器，请确认安装 v${latestRelease?.version ?: ""}", primary)
+            } else {
+                pendingInstall = true
+                setUpdateStatus("请允许「BT7274」安装未知应用，授权后返回本页继续安装", warn)
+            }
+        } catch (t: Throwable) {
+            pendingInstall = false
+            setUpdateStatus("无法打开安装器：${t.message ?: t.javaClass.simpleName}", warn)
+        }
     }
 
     // ---------------- header ----------------

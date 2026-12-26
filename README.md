@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v2.8-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v2.9-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -73,6 +73,11 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * 只做点状开关，不做全局 `returnConstant(true)`，**不开启**开屏广告、短视频 / 小世界入口、花哨气泡装扮。
   * 可选（默认关闭）：隐藏空间头像下 VIP 提示（副作用：小眼睛动画消失）、拦截 `trpc.o3.*` 环境检测上报（上游警告新版可能风控）。
 
+* 🔄 **GitHub 自动更新**
+  * **检测更新**：设置面板新增「更新 · GitHub Releases」卡片，显示当前版本与更新源；点击“检测更新”请求 `api.github.com/repos/kyokosama-art/BT7274/releases`，对比版本号，有新版时显示更新说明。
+  * **自动更新（默认开启）**：打开设置面板时自动检测；发现新版本自动下载 APK，校验包名必须为 `com.bt7274` 且 `versionCode` 高于当前版本，再拉起系统安装器确认安装（首次需允许“安装未知应用”）。
+  * 只用 HTTPS 访问 GitHub，不发送本地数据；更新逻辑为纯平台 `HttpURLConnection + org.json`，不引入第三方库。
+
 <details>
 <summary><b>📦 查看全部 32 个 Hook 模块</b></summary>
 
@@ -125,7 +130,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
-最新版本 **v2.8**（`versionCode 19`）：`BT7274-v2.8.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。
+最新版本 **v2.9**（`versionCode 20`）：`BT7274-v2.9.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
 
 ## 🚀 使用方法
 
@@ -136,7 +141,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 步骤：
 
-1. 安装 `BT7274-v2.8.apk`（如装过旧的 `com.timunlock`，先卸载它）。
+1. 安装 `BT7274-v2.9.apk`（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
 2. 打开 LSPosed 管理器 → 模块 → 启用 **BT7274**；作用域**只勾选** `com.tencent.tim`。
 3. 强制停止 TIM 后重新打开（身份配置与大部分 Hook 只在 TIM 启动时装配）。
 4. 打开设置面板有两种方式：

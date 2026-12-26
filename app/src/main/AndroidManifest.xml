@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.bt7274">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -14,6 +17,12 @@
             android:value="BT7274 (Better TIM)：局部身份伪装 / 灰度开关解锁 / Ark 点击白名单 / 年度报告 UA 解禁 / 防撤回" />
         <meta-data android:name="xposedminversion" android:value="93" />
         <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />
+
+        <provider
+            android:name=".update.UpdateFileProvider"
+            android:authorities="com.bt7274.update"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <activity android:name=".ui.MainActivity" android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
