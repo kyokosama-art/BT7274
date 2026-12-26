@@ -57,7 +57,20 @@ class HookEntry : IXposedHookLoadPackage {
         val cl = lpparam.classLoader
 
         Config.init(null)
-        L.log("BT7274 v3.4.1 load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
+        Telemetry.setProc(proc)
+        Telemetry.reportApplied(Config.snapshot())
+        Telemetry.info("boot", "BT7274 v${Telemetry.MODULE_VERSION} 加载 · proc=$proc")
+        // 遥测兜底：Application.onCreate 后拿到 Context 再上报心跳并 flush 队列（hook 安装期间先入内存队列）
+        L.safe("telemetry-attach") {
+            XposedHelpers.findAndHookMethod(
+                Application::class.java, "onCreate", object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) {
+                        val app = p.thisObject as? Application ?: return
+                        runCatching { Telemetry.attach(app, proc) }
+                    }
+                })
+        }
+        L.log("BT7274 v${Telemetry.MODULE_VERSION} load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
                 "card=${Config.cardFallback} recall=${Config.antiRecall} " +
                 "ark=${Config.arkClickBypass} ua=${Config.fixWebViewUa}")
 
@@ -73,71 +86,71 @@ class HookEntry : IXposedHookLoadPackage {
         // ⑥ 年度报告 / H5：UA 去 TIM/MIT 标记。与归档实现一致，所有进程都尝试挂载；
         //    类不在该进程的 dex 里时 YearReportHook 内部 safe() 会静默记 MISS。
         if (Config.fixWebViewUa) {
-            L.safe("mod:ua") { YearReportHook.install(cl, proc) }
+            Telemetry.runHook("webview_ua", "mod:ua", proc) { YearReportHook.install(cl, proc) }
         }
 
         if (Config.identity && (isMain || isNet || isQzone || isMini)) {
-            L.safe("mod:identity") { IdentityHook.install(cl) }
+            Telemetry.runHook("identity", "mod:identity", proc) { IdentityHook.install(cl) }
         }
         if (Config.featureUnlock && (isMain || isMini)) {
-            L.safe("mod:feature") { FeatureUnlockHook.install(cl) }
+            Telemetry.runHook("feature_unlock", "mod:feature", proc) { FeatureUnlockHook.install(cl) }
         }
 
         // ⑤ Ark 卡片点击白名单绕过：与归档实现一致，所有进程都尝试挂载（主进程肯定有该类）
         if (Config.arkClickBypass) {
-            L.safe("mod:ark") { ArkClickHook.install(cl, proc) }
+            Telemetry.runHook("ark_click", "mod:ark", proc) { ArkClickHook.install(cl, proc) }
         }
 
         if (Config.cardFallback && (isMain || isQzone)) {
-            L.safe("mod:card") { CardFallbackHook.install(cl) }
+            Telemetry.runHook("card_fallback", "mod:card", proc) { CardFallbackHook.install(cl) }
         }
         if (isMain) {
             // ⑦⑧⑨ 移植自 QAuxiliary 的 TIM 专用增强（UI 相关，只在主进程挂）
-            if (Config.timMineEntry) L.safe("mod:entry") { TimEntryHook.install(cl) }
-            if (Config.profileSelectable) L.safe("mod:profile") { TimProfileSelectableHook.install(cl) }
-            if (Config.suppressUpdateDialog) L.safe("mod:antiupdate") { AntiUpdateHook.install(cl) }
+            if (Config.timMineEntry) Telemetry.runHook("tim_entry", "mod:entry", proc) { TimEntryHook.install(cl) }
+            if (Config.profileSelectable) Telemetry.runHook("profile_selectable", "mod:profile", proc) { TimProfileSelectableHook.install(cl) }
+            if (Config.suppressUpdateDialog) Telemetry.runHook("anti_update", "mod:antiupdate", proc) { AntiUpdateHook.install(cl) }
         }
 
         // ⑩–⑰ 更多 QAuxiliary 移植（v1.6）
         if (isMain) {
-            if (Config.unlockLeftSlip) L.safe("mod:leftslip") { UnlockLeftSlipHook.install(cl) }
-            if (Config.accurateGagTime) L.safe("mod:gagtime") { ShowAccurateGaggedTimeHook.install(cl) }
-            if (Config.chatInputHint) L.safe("mod:inputhint") { ChatInputHintHook.install(cl) }
-            if (Config.hideTabUnread) L.safe("mod:tabunread") { HideFrameTabUnreadHook.install(cl) }
-            if (Config.flashPicAsImage) L.safe("mod:flashpic") { FlashPicHook.install(cl) }
-            if (Config.miniAppToLink || Config.miniAppBrowser) L.safe("mod:miniapp") { MiniAppHook.install(cl) }
-            if (Config.noApplet) L.safe("mod:noapplet") { NoAppletHook.install() }
-            if (Config.removeSelectedMediaLimit) L.safe("mod:medialimit") { RemoveSelectedMediaHook.install(cl) }
-            if (Config.removeShareLimit) L.safe("mod:sharelimit") { RemoveShareLimitHook.install(cl) }
-            if (Config.removeQbossAd) L.safe("mod:qboss") { RemoveQbossAdHook.install(cl) }
-            if (Config.disableLeftSwipeVibrate) L.safe("mod:swipevibrate") { DisableLeftSwipeVibrateHook.install(cl) }
-            if (Config.removeDotOne) L.safe("mod:dotone") { RemoveDotOneHook.install(cl) }
-            if (Config.offRelationship) L.safe("mod:offrelation") { OffRelationshipHook.install(cl) }
-            if (Config.fullTroopJoinTime) L.safe("mod:troopjointime") { FullTroopJoinTimeHook.install(cl) }
-            if (Config.sortAtList) L.safe("mod:sortat") { SortAtListHook.install(cl) }
-            if (Config.unlockTroopTitles) L.safe("mod:trooprank") { TroopTitleUnlockHook.install(cl) }
-            L.safe("mod:linkjump") { LinkJumpHook.install(cl) }
+            if (Config.unlockLeftSlip) Telemetry.runHook("left_slip", "mod:leftslip", proc) { UnlockLeftSlipHook.install(cl) }
+            if (Config.accurateGagTime) Telemetry.runHook("gag_time", "mod:gagtime", proc) { ShowAccurateGaggedTimeHook.install(cl) }
+            if (Config.chatInputHint) Telemetry.runHook("input_hint", "mod:inputhint", proc) { ChatInputHintHook.install(cl) }
+            if (Config.hideTabUnread) Telemetry.runHook("hide_tab_unread", "mod:tabunread", proc) { HideFrameTabUnreadHook.install(cl) }
+            if (Config.flashPicAsImage) Telemetry.runHook("flash_pic", "mod:flashpic", proc) { FlashPicHook.install(cl) }
+            if (Config.miniAppToLink || Config.miniAppBrowser) Telemetry.runHook("miniapp", "mod:miniapp", proc) { MiniAppHook.install(cl) }
+            if (Config.noApplet) Telemetry.runHook("no_applet", "mod:noapplet", proc) { NoAppletHook.install() }
+            if (Config.removeSelectedMediaLimit) Telemetry.runHook("media_limit", "mod:medialimit", proc) { RemoveSelectedMediaHook.install(cl) }
+            if (Config.removeShareLimit) Telemetry.runHook("share_limit", "mod:sharelimit", proc) { RemoveShareLimitHook.install(cl) }
+            if (Config.removeQbossAd) Telemetry.runHook("qboss_ad", "mod:qboss", proc) { RemoveQbossAdHook.install(cl) }
+            if (Config.disableLeftSwipeVibrate) Telemetry.runHook("swipe_vibrate", "mod:swipevibrate", proc) { DisableLeftSwipeVibrateHook.install(cl) }
+            if (Config.removeDotOne) Telemetry.runHook("dot_one", "mod:dotone", proc) { RemoveDotOneHook.install(cl) }
+            if (Config.offRelationship) Telemetry.runHook("off_relationship", "mod:offrelation", proc) { OffRelationshipHook.install(cl) }
+            if (Config.fullTroopJoinTime) Telemetry.runHook("join_time", "mod:troopjointime", proc) { FullTroopJoinTimeHook.install(cl) }
+            if (Config.sortAtList) Telemetry.runHook("sort_at", "mod:sortat", proc) { SortAtListHook.install(cl) }
+            if (Config.unlockTroopTitles) Telemetry.runHook("troop_titles", "mod:trooprank", proc) { TroopTitleUnlockHook.install(cl) }
+            Telemetry.runHook("link_jump", "mod:linkjump", proc) { LinkJumpHook.install(cl) }
         }
         if (isMain || isQzone) {
-            if (Config.hideQZoneAd) L.safe("mod:qzonead") { QZoneAdHook.install(cl) }
-            if (Config.hideQZoneVipTip) L.safe("mod:qzviptip") { QZoneVipTipHook.install(cl) }
-            if (Config.hideQZoneBanner) L.safe("mod:qzonebanner") { HideQZoneBannerHook.install(cl) }
+            if (Config.hideQZoneAd) Telemetry.runHook("qzone_ad", "mod:qzonead", proc) { QZoneAdHook.install(cl) }
+            if (Config.hideQZoneVipTip) Telemetry.runHook("qzone_vip_tip", "mod:qzviptip", proc) { QZoneVipTipHook.install(cl) }
+            if (Config.hideQZoneBanner) Telemetry.runHook("qzone_banner", "mod:qzonebanner", proc) { HideQZoneBannerHook.install(cl) }
         }
         if (isMain || proc.endsWith(":peak")) {
-            if (Config.autoSendOriginalPhoto) L.safe("mod:origphoto") { AutoSendOriginalPhotoHook.install(cl) }
-            if (Config.galleryTransparentBg) L.safe("mod:gallerybg") { GalleryBgHook.install(cl) }
+            if (Config.autoSendOriginalPhoto) Telemetry.runHook("original_photo", "mod:origphoto", proc) { AutoSendOriginalPhotoHook.install(cl) }
+            if (Config.galleryTransparentBg) Telemetry.runHook("gallery_bg", "mod:gallerybg", proc) { GalleryBgHook.install(cl) }
         }
         // ⑭ 环境检测包拦截：只在 MSF 进程；默认关闭
         if (proc.endsWith(":MSF") && Config.channelProxyBlock) {
-            L.safe("mod:channelproxy") { ChannelProxyHook.install(cl) }
+            Telemetry.runHook("channel_proxy", "mod:channelproxy", proc) { ChannelProxyHook.install(cl) }
         }
         // 崩溃上报可能在任意进程触发，按 QAux 的 PROC_ANY 在所有进程都尝试安装
         if (Config.disableCrashReport) {
-            L.safe("mod:crashreport") { DisableCrashReportHook.install(cl) }
+            Telemetry.runHook("crash_report", "mod:crashreport", proc) { DisableCrashReportHook.install(cl) }
         }
         if (Config.antiRecall && (isMain || isNet)) {
             // Application 早于 NT 初始化，确保防撤回钩子在 MsgRecord 首次被读之前生效
-            L.safe("mod:recall-boot") {
+            Telemetry.runHook("anti_recall", "mod:recall-boot", proc) {
                 XposedHelpers.findAndHookMethod(
                     Application::class.java, "onCreate", object : XC_MethodHook() {
                         override fun afterHookedMethod(p: MethodHookParam) {
@@ -145,7 +158,7 @@ class HookEntry : IXposedHookLoadPackage {
                         }
                     })
             }
-            L.safe("mod:recall-direct") { AntiRecallHook.install(cl) }
+            Telemetry.runHook("anti_recall", "mod:recall-direct", proc) { AntiRecallHook.install(cl) }
         }
     }
 }

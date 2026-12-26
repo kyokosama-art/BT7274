@@ -20,7 +20,10 @@ object L {
         try {
             block()
         } catch (t: Throwable) {
-            log("$tag MISS: ${t.javaClass.simpleName}: ${t.message}")
+            val msg = "${t.javaClass.simpleName}: ${t.message}"
+            log("$tag MISS: $msg")
+            // Stage 4：模块安装期间（Telemetry.runHook 设置当前模块）由 L.safe 吞掉的 MISS 也进入运行时遥测
+            Telemetry.reportMiss(tag, msg)
         }
     }
 

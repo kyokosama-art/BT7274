@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v3.4.1-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v5.0.0-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -27,6 +27,8 @@
 <br/>
 
 BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与新版手机 QQ 共享同一套 NT 底座，却因为独立的 AppID、QUA 版本串和本地灰度开关被人为阉割。BT7274 保持 TIM 原生清爽的办公 UI，只在进程内做**点状放行**：不改安装包、不破签名、不动登录票据，也不开启开屏广告、短视频、小世界或花哨装扮。
+
+> **UI 2.0 正式版 5.0.0 已发布**：首页 Control Center、功能中心（搜索/7 分类/详情）、规则中心（共享 RuleEngine/URL 测试）、运行诊断（真实 Hook 遥测/健康度/一键诊断）、设置（Miuix/Material、浅色/深色/跟随系统、Monet、主色调、更新、备份恢复 schema=1 带差异预览/风险确认、配置预设、更新日志、关于）全部完成；Stage 6 的 appliedSnapshot 待重启横幅、真实配置生效诊断、独立配置变更历史（最近 100 条，ui/preset/import）、每 60 秒周期心跳、24 个矢量图标边界框误填充修复、Dock 标签居中修复均已包含。详见 **`docs/RELEASE_5.0.0.md`** 与 `docs/STAGE3_*.md` … `docs/STAGE6_*.md`；设计规格见 [`docs/ui2/`](docs/ui2/README.md)。
 
 ## ✨ 功能
 
@@ -84,6 +86,26 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * TIM 中点击任意 http(s) 链接（文本消息链接、转链接后的小程序分享、卡片兜底）时，按域名匹配到已安装的配置 APP：APP 声明了该域名的 intent-filter 就直接深链进对应页面，否则回退打开该 APP 主界面；未配置/未安装则仍走系统浏览器。v3.4.1 起同时拦截 TIM 文本链接实际走的 `QQBrowserActivity / QQBrowserDelegationActivity` 显式 Intent（从 data/extras 中提取 URL），不再只拦 `ACTION_VIEW`。
   * TIM 进程通过只读 `ContentProvider`（`content://com.bt7274.config`）跨进程读取模块 App 保存的包名配置，避开 Android 17 / LSPosed 下偏好文件 0660 不可读的问题；修改后需强停 TIM 重启才生效。实现需要 `QUERY_ALL_PACKAGES` 权限才能查询并拉起用户填写的任意包名。
 
+* 🎨 **全新设置面板（v4.0，UI/UX 设计语言参考 SukiSU-Nova）**
+  * **Monet 动态取色**：Android 12+ 从系统壁纸主色（`system_accent1/2/3_500`）派生主色、容器色与中性背景；旧系统回退到 SukiSU-Nova 的 fallback seed `#FF9CA8` 粉色系；浅色/深色双主题自动切换。
+  * **Expressive Hero 状态卡**：28dp 大圆角 primary 渐变卡片 + 同心装饰环 + 状态胶囊 + “Better TIM” 黑体大标题 + 等宽版本信息。
+  * **Tonal 更新卡片**：`primaryContainer` 底色的 GitHub 更新卡片，内含描边胶囊按钮、状态文案和自动更新开关。
+  * **Segmented 分组列表**：大圆角卡片内按功能分组（身份与伪装 / 卡片与链接 / 消息与防撤回 / 界面与清爽 / 群组与头衔 / 实验与调试），每行带圆角字形 Icon Tile、标题+说明、inset 分割线与 Expressive 风格开关。
+  * **悬浮玻璃 Dock**：底部悬浮胶囊（半透明渐变 surface + 高光描边 + 大阴影），三个快捷操作：更新 / 回到顶部 / 关于。
+  * 设计语言参考 [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)（Material 3 Expressive / Miuix、动态取色、Hero/Tonal 卡片、悬浮 Dock）；仅参考设计语言，UI 仍由纯平台 View 实现，未引入 Compose/AndroidX，也未复制其代码或资源，详见 NOTICE.md。
+
+* 🎛️ **页面风格自选 + 更新日志（v4.1）**
+  * **双界面风格**：设置面板顶部新增「页面风格」选择卡片，可在 **Miuix** 与 **Material** 两套完整界面之间切换，点选后立即重载生效（默认 Miuix）：
+    - **Miuix**：SukiSU-Nova Miuix 壳设计语言——更干净的中性留白背景、软色调 `secondaryContainerVariant` Hero 卡 + 右下大号圆环对勾装饰 + 状态胶囊、36sp 黑体标题/等宽副标题、无描边 AppCard 分组列表（无彩色图标块）、圆形图标更新卡、Miuix 悬浮 Dock。
+    - **Material**：SukiSU-Nova Material 3 Expressive 壳——Monet 主色渐变 Hero 状态卡 + 同心装饰环、`primaryContainer` Tonal 更新卡、带圆角字形 Icon Tile 的 Segmented 分组列表、悬浮玻璃 Dock。
+    - 两套风格都跟随系统浅色/深色并支持 Monet 动态取色（旧系统回退 `#FF9CA8`）。
+  * **更新后首次启动显示更新日志**：打开新版本面板时自动弹窗展示当前版本更新说明（v4.1 起），点“开始使用”后记录 `lastRunVersionCode`，同一版本不再重复弹出；首次安装同样会展示。
+
+* 🔧 **界面质感修复（v4.1.1）**
+  * 全部改用真正的 Material 图标矢量（[Google Material Icons](https://github.com/google/material-design-icons)，Apache-2.0）：刷新 / 盾牌 / 链接 / 聊天 / 调节 / 群组 / 实验 / 信息 / 箭头 / 对勾 / 调色盘 / 星芒等，替换 4.1 的汉字字形方块与 Dock 文字图标。
+  * 设置行去掉每行重复的图标方块，改为小色点 + 标题/说明；Material Hero 去掉渐变改为纯 primary + 装饰环；Miuix Hero 改用 accent2 派生的 `secondaryContainer` 软色 + 官方 `check_circle` 大图标。
+  * 浅色主色改用 `system_accent1_600` 提升对比度；修复点击 Material 风格时 `apply()` 异步写偏好导致 `recreate()` 仍读到旧 `miuix` 的切换 Bug（改为同步 `commit()`）。
+
 <details>
 <summary><b>📦 查看全部 32 个 Hook 模块</b></summary>
 
@@ -136,7 +158,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
-最新版本 **v3.4.1**（`versionCode 26`）：`BT7274-v3.4.1.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
+最新版本 **v4.1.1**（`versionCode 29`）：`BT7274-v4.1.1.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
 
 ## 🚀 使用方法
 
@@ -147,7 +169,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 步骤：
 
-1. 安装 `BT7274-v3.4.1.apk`（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
+1. 安装 `BT7274-v4.1.1.apk`（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
 2. 打开 LSPosed 管理器 → 模块 → 启用 **BT7274**；作用域**只勾选** `com.tencent.tim`。
 3. 强制停止 TIM 后重新打开（身份配置与大部分 Hook 只在 TIM 启动时装配）。
 4. 打开设置面板有两种方式：

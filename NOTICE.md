@@ -50,6 +50,13 @@ BT7274（Better TIM）自 v1.4 起以 **AGPL-3.0-only** 发布（见 `LICENSE`�
 
 | `app/src/main/java/com/bt7274/hooks/LinkRouter.kt` + `LinkJumpHook.kt`（v3.4） | `top/xunflash/hook/MiniAppDirectJump.kt`（功能灵感，未复制代码） | QAux 的 MiniAppDirectJump 是长按卡片菜单跳原生 APP + 可配置 packageNames/regex；BT7274 做成更直接的链接路由：面板填写第三方 B 站/小红书国际版包名与 `domain=package` 规则，Hook TIM 的 `ContextWrapper/Activity.startActivity*` 中 ACTION_VIEW http(s) Intent，按 host 匹配后 `setPackage(pkg)` 深链，APP 不处理则 `getLaunchIntentForPackage` 打开主界面，否则回退浏览器；需要 QUERY_ALL_PACKAGES。v3.4.1 追加：同时识别 TIM 文本链接实际启动的 `QQBrowserActivity / QQBrowserDelegationActivity` 等显式浏览器 Intent（从 data/extras 递归提取 http(s) URL）；并通过模块 App 的只读 `ConfigProvider`（content://com.bt7274.config）跨进程读取最新包名配置，绕过 Android 17 / LSPosed 偏好文件 0660 不可读的问题。 |
 
+| `app/src/main/java/com/bt7274/ui/MainActivity.kt`（v4.0 设置面板 UI/UX） | [SukiSU-Nova/SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)（GPL-3.0-or-later，设计语言参考，未复制代码或资源） | 参考其 Material 3 Expressive / Miuix 设计语言：`ui/theme/Colors.kt` 的 fallback seed `#FF9CA8` 与动态取色、`Shape.kt` 的 8/12/18/24/32dp 圆角体系、`HomeMaterial.kt` 的 Hero 状态卡（primary 底+装饰环+状态胶囊+displaySmall 标题+等宽版本号）、Tonal UpdateCard、Segmented 列表与 IconTile、`FloatingBottomBar` 的悬浮 Dock 思路。BT7274 以纯平台 View 自行实现，无 Compose/AndroidX 依赖，不包含其任何源码或图片资源。v4.1 追加 Miuix 壳参考：`ui/theme/MiuixTheme.kt`（Monet 动态取色、纯黑深色选项）、`HomeMiuix.kt` ActiveStatusCard（secondaryContainerVariant 软色调 Hero 卡、CheckCircleOutline 大对勾装饰、状态胶囊、36sp 标题、等宽副标题）与 Miuix TopAppBar/AppCard 的干净留白列表语言；BT7274 在纯平台 View 内实现可切换的 Miuix / Material 两套风格，并新增首次启动更新日志弹窗。v4.1.1 起使用 Google Material Icons（Apache-2.0）矢量图标替代汉字字形方块；Material Hero 改纯 primary，Miuix Hero 软色改用 accent2 派生的 secondaryContainer。 |
+
+### 图标
+
+`app/src/main/res/drawable/ic_*.xml` 由 [google/material-design-icons](https://github.com/google/material-design-icons)（Apache License 2.0）的 24px SVG 转换而来：refresh、arrow_upward、info、check_circle、verified_user、link、chat、tune、groups、science、bug_report、palette、auto_awesome。
+
+
 ### QAuxiliary 中评估过但未纳入的实现（供后续参考）
 
 - `RevokeMsgHook` 的 NT 内核完整方案（native `nativeInitNtKernelRecallMsgHookV1p2` + `onMsfPush` Protobuf 解析 + `GreyTipBuilder`）依赖其 JNI 原生库与生成的 protobuf 类，移植成本高，未纳入。

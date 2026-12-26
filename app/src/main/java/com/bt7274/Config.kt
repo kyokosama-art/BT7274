@@ -79,6 +79,52 @@ object Config {
     @Volatile var linkPkgXhs = ""                 // 小红书国际版包名（xiaohongshu.com / xhslink.com 等）
     @Volatile var linkOpenRules = ""              // 额外规则，每行一个：domain=package
 
+
+    /** Stage 6：TIM 进程启动加载后的 41 项布尔开关快照，供面板判断“待重启生效”。 */
+    fun snapshot(): Map<String, Boolean> = linkedMapOf(
+        "identity" to identity,
+        "featureUnlock" to featureUnlock,
+        "cardFallback" to cardFallback,
+        "antiRecall" to antiRecall,
+        "arkClickBypass" to arkClickBypass,
+        "fixWebViewUa" to fixWebViewUa,
+        "spoofQua" to spoofQua,
+        "spoofAppId" to spoofAppId,
+        "spoofOnlyOutsideAuth" to spoofOnlyOutsideAuth,
+        "unlockMiniApp" to unlockMiniApp,
+        "keepRecallContent" to keepRecallContent,
+        "recallTipRewrite" to recallTipRewrite,
+        "blockLegacyRevoke" to blockLegacyRevoke,
+        "debugLog" to debugLog,
+        "timMineEntry" to timMineEntry,
+        "profileSelectable" to profileSelectable,
+        "suppressUpdateDialog" to suppressUpdateDialog,
+        "unlockLeftSlip" to unlockLeftSlip,
+        "hideQZoneAd" to hideQZoneAd,
+        "autoSendOriginalPhoto" to autoSendOriginalPhoto,
+        "hideQZoneVipTip" to hideQZoneVipTip,
+        "channelProxyBlock" to channelProxyBlock,
+        "accurateGagTime" to accurateGagTime,
+        "galleryTransparentBg" to galleryTransparentBg,
+        "chatInputHint" to chatInputHint,
+        "hideTabUnread" to hideTabUnread,
+        "flashPicAsImage" to flashPicAsImage,
+        "miniAppToLink" to miniAppToLink,
+        "miniAppBrowser" to miniAppBrowser,
+        "noApplet" to noApplet,
+        "removeSelectedMediaLimit" to removeSelectedMediaLimit,
+        "removeShareLimit" to removeShareLimit,
+        "disableCrashReport" to disableCrashReport,
+        "removeQbossAd" to removeQbossAd,
+        "disableLeftSwipeVibrate" to disableLeftSwipeVibrate,
+        "hideQZoneBanner" to hideQZoneBanner,
+        "removeDotOne" to removeDotOne,
+        "offRelationship" to offRelationship,
+        "fullTroopJoinTime" to fullTroopJoinTime,
+        "sortAtList" to sortAtList,
+        "unlockTroopTitles" to unlockTroopTitles,
+    )
+
     private var prefs: XSharedPreferences? = null
 
     fun init(modulePath: String?) {

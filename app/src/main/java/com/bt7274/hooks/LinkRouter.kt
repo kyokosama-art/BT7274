@@ -6,6 +6,8 @@ import android.net.Uri
 import android.content.pm.PackageManager
 import com.bt7274.Config
 import com.bt7274.L
+import com.bt7274.Telemetry
+import com.bt7274.rules.RuleEngine
 
 /**
  * ⑫ 链接 → 配置的第三方 APP（v3.4）
@@ -22,9 +24,6 @@ import com.bt7274.L
  * 需要 QUERY_ALL_PACKAGES 才能在 Android 11+ 查询并拉起任意用户填写的包。
  */
 object LinkRouter {
-    private val BILI_DOMAINS = listOf("bilibili.com", "b23.tv", "bili2233.cn", "bili22.cn", "bili33.cn")
-    private val XHS_DOMAINS = listOf("xiaohongshu.com", "xhslink.com", "xhs.cn", "xiaohongshu.net")
-    private val PKG_RE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
     @Volatile private var lastConfigSync = 0L
 
     /** 跨进程从 BT7274 App 的 ConfigProvider 拉取最新包名配置（1.5 秒节流） */
@@ -32,6 +31,8 @@ object LinkRouter {
         val now = System.currentTimeMillis()
         if (now - lastConfigSync < 1500) return
         lastConfigSync = now
+        // TIM 进程内首次拿到 Context 时也把遥测队列 flush 出去（Application.onCreate hook 的兜底）
+        runCatching { Telemetry.attach(ctx) }
         val before = Config.linkPkgBili + "|" + Config.linkPkgXhs + "|" + Config.linkOpenRules
         Config.syncLinkConfig(ctx)
         val after = Config.linkPkgBili + "|" + Config.linkPkgXhs + "|" + Config.linkOpenRules
@@ -40,37 +41,9 @@ object LinkRouter {
         }
     }
 
-    private fun extraRules(): List<Pair<String, String>> {
-        val out = ArrayList<Pair<String, String>>()
-        Config.linkOpenRules.lines().forEach { raw ->
-            val line = raw.trim()
-            if (line.isEmpty() || line.startsWith("#")) return@forEach
-            val sep = line.indexOf('=').takeIf { it > 0 } ?: line.indexOf(',')
-            if (sep <= 0) return@forEach
-            val domain = line.substring(0, sep).trim().lowercase()
-                .removePrefix("https://").removePrefix("http://").trimStart('.')
-            val pkg = line.substring(sep + 1).trim()
-            if (domain.isNotEmpty() && PKG_RE.matches(pkg)) out.add(domain to pkg)
-        }
-        return out
-    }
-
-    private fun hostMatches(host: String, domain: String): Boolean =
-        host == domain || host.endsWith(".$domain")
-
-    /** 返回 URL 对应的包名（未配置返回 null；不检查是否安装） */
-    fun packageFor(url: String): String? {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return null
-        val host = uri.host?.lowercase() ?: return null
-        for ((d, p) in extraRules()) {
-            if (hostMatches(host, d)) return p
-        }
-        val bili = Config.linkPkgBili.trim()
-        if (bili.isNotEmpty() && PKG_RE.matches(bili) && BILI_DOMAINS.any { hostMatches(host, it) }) return bili
-        val xhs = Config.linkPkgXhs.trim()
-        if (xhs.isNotEmpty() && PKG_RE.matches(xhs) && XHS_DOMAINS.any { hostMatches(host, it) }) return xhs
-        return null
-    }
+    /** 返回 URL 对应的包名（未配置返回 null；不检查是否安装）。与规则中心共用 RuleEngine。 */
+    fun packageFor(url: String): String? =
+        RuleEngine.match(url, Config.linkPkgBili, Config.linkPkgXhs, Config.linkOpenRules)?.packageName
 
     fun hasPackageFor(url: String): Boolean = packageFor(url) != null
 

@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import com.bt7274.diagnostics.DiagnosticsStore
 
 /**
  * 只读配置 Provider（authority: com.bt7274.config）。
@@ -31,6 +32,11 @@ class ConfigProvider : ContentProvider() {
                 // 可选：供未来同步布尔开关（当前未使用）
                 val key = arg ?: ""
                 out.putBoolean(key, p.getBoolean(key, true))
+            }
+            "report" -> {
+                // TIM 进程遥测：心跳 / Hook 状态 / 初始化事件。写入仅本 App 可读的私有诊断存储。
+                if (arg != null) DiagnosticsStore.record(ctx, arg)
+                out.putBoolean("ok", true)
             }
         }
         return out

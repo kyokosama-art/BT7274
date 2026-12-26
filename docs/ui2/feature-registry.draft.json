@@ -1,0 +1,1343 @@
+{
+  "schema": 1,
+  "targetVersion": "5.0",
+  "targetVersionCode": 30,
+  "auditedFrom": "BT7274 v4.1.1 / HookEntry.kt / Config.kt",
+  "counts": {
+    "hookModules": 33,
+    "booleanToggles": 41,
+    "linkRuleStringConfigs": 3,
+    "standaloneToggleEntries": 1,
+    "defaultOn": 38,
+    "defaultOff": 3
+  },
+  "categories": [
+    {
+      "id": "identity",
+      "name": "身份与解锁",
+      "icon": "ic_shield",
+      "summary": "QUA、AppID、小程序 SDK 与本地灰度解锁",
+      "moduleCount": 2,
+      "toggleCount": 6
+    },
+    {
+      "id": "message",
+      "name": "消息增强",
+      "icon": "ic_chat",
+      "summary": "防撤回、左滑回复、闪照、输入框、禁言时间",
+      "moduleCount": 6,
+      "toggleCount": 9
+    },
+    {
+      "id": "card_link",
+      "name": "卡片与链接",
+      "icon": "ic_link",
+      "summary": "Ark、WebView UA、卡片兜底、小程序转链接、链接路由",
+      "moduleCount": 6,
+      "toggleCount": 6
+    },
+    {
+      "id": "ui_clean",
+      "name": "界面净化",
+      "icon": "ic_tune",
+      "summary": "入口、广告、横幅、未读数、透明背景、关系标识",
+      "moduleCount": 10,
+      "toggleCount": 10
+    },
+    {
+      "id": "group",
+      "name": "群组增强",
+      "icon": "ic_groups",
+      "summary": "入群时间、@ 排序、群头衔/成员等级",
+      "moduleCount": 3,
+      "toggleCount": 3
+    },
+    {
+      "id": "send_share",
+      "name": "发送与分享",
+      "icon": "ic_send",
+      "summary": "原图、选图限制、转发限制",
+      "moduleCount": 3,
+      "toggleCount": 3
+    },
+    {
+      "id": "system",
+      "name": "系统与隐私",
+      "icon": "ic_science",
+      "summary": "升级弹窗、崩溃上报、环境检测、调试日志",
+      "moduleCount": 3,
+      "toggleCount": 4
+    }
+  ],
+  "categoriesMeta": {
+    "identity": "身份与解锁",
+    "message": "消息增强",
+    "card_link": "卡片与链接",
+    "ui_clean": "界面净化",
+    "group": "群组增强",
+    "send_share": "发送与分享",
+    "system": "系统与隐私"
+  },
+  "dependencies": {
+    "identity": [
+      "spoofQua",
+      "spoofAppId",
+      "spoofOnlyOutsideAuth"
+    ],
+    "featureUnlock": [
+      "unlockMiniApp"
+    ],
+    "antiRecall": [
+      "keepRecallContent",
+      "blockLegacyRevoke",
+      "recallTipRewrite"
+    ]
+  },
+  "modules": [
+    {
+      "id": "identity",
+      "hookClass": "IdentityHook",
+      "title": "身份伪装",
+      "summary": "QUA 版本串伪装、可选局部 AppID 伪装，解除版本墙",
+      "category": "identity",
+      "icon": "ic_shield",
+      "toggles": [
+        "identity",
+        "spoofQua",
+        "spoofAppId",
+        "spoofOnlyOutsideAuth"
+      ],
+      "scopes": "main / :MSF / :peak / :openSdk / :qzone / :qzonevideo / :mini* / :tool / :plugins",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "按 Build/QUA 与 AppID 调用点做分级替换；spoofQua 只改版本段/build/渠道；spoofAppId 仅在非登录调用栈生效，L.inAuthStack() 命中时保留原生 AppID。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "feature_unlock",
+      "hookClass": "FeatureUnlockHook",
+      "title": "小程序 SDK 解锁",
+      "summary": "解除 TIM 降级分支与本地灰度限制，让小程序容器按 QQ 逻辑运行",
+      "category": "identity",
+      "icon": "ic_shield",
+      "toggles": [
+        "featureUnlock",
+        "unlockMiniApp"
+      ],
+      "scopes": "main / :mini* / :tool / :plugins",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "QUAUtil.isTimApp() 返回 false，解除 TIM 的残缺分支；放行本地灰度开关。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "webview_ua",
+      "hookClass": "YearReportHook",
+      "title": "年度报告 / H5 解禁",
+      "summary": "去掉 WebView UA 中的 TIM / MIT 标记",
+      "category": "card_link",
+      "icon": "ic_link",
+      "toggles": [
+        "fixWebViewUa"
+      ],
+      "scopes": "所有进程尝试安装（类不存在时静默 MISS）",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "WebView UA 去除 MIT/4.1.0、MIT/AND_4.1.0；覆盖 :tool 等渲染进程。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "ark_click",
+      "hookClass": "ArkClickHook",
+      "title": "Ark 卡片点击放行",
+      "summary": "绕过 Ark 点击白名单，使用 TIM 内置渲染器打开卡片",
+      "category": "card_link",
+      "icon": "ic_link",
+      "toggles": [
+        "arkClickBypass"
+      ],
+      "scopes": "所有进程尝试安装（主进程必有目标类）",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "ArkConfigModel 的 (appName, bizSrc) 白名单判定放行，不再弹“请使用最新版 QQ”。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "card_fallback",
+      "hookClass": "CardFallbackHook",
+      "title": "卡片外链兜底",
+      "summary": "Ark 未消费触摸时提取 http(s) 外链交给浏览器 / APP",
+      "category": "card_link",
+      "icon": "ic_link",
+      "toggles": [
+        "cardFallback"
+      ],
+      "scopes": "main / :qzone / :qzonevideo",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "读取 ArkMsgModel 的 meta / sourceUrl，按 jumpUrl → qqdocurl → url 等顺序提取 http(s) 链接，经 LinkRouter 打开。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "miniapp",
+      "hookClass": "MiniAppHook",
+      "title": "小程序分享卡转链接",
+      "summary": "接收侧转文本链接，或点击时直接外部打开",
+      "category": "card_link",
+      "icon": "ic_link",
+      "toggles": [
+        "miniAppToLink",
+        "miniAppBrowser"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "接收侧：MsgListUtil.f(MsgRecord, boolean) 构造 AIOMsgItem 之前把非游戏小程序卡片替换为 elementType=1 的文本消息；点击侧：拦截 AIOArkContentComponent.onTouch，从 meta 提取 http(s) 链接交给 LinkRouter。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "no_applet",
+      "hookClass": "NoAppletHook",
+      "title": "分享跳转改文本",
+      "summary": "发送侧把 mqqapi://share/to_fri 分享改写为纯文本链接",
+      "category": "card_link",
+      "icon": "ic_link",
+      "toggles": [
+        "noApplet"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "JumpActivity 收到分享跳转时解析 Base64 标题/描述/链接，改写为 text/plain 文本分享。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "link_jump",
+      "hookClass": "LinkJumpHook",
+      "title": "链接跳转 APP",
+      "summary": "按域名规则把 TIM 内的 http(s) 链接交给配置的第三方 APP 或系统浏览器",
+      "category": "card_link",
+      "icon": "ic_link",
+      "toggles": [],
+      "scopes": "main",
+      "applyMode": "IMMEDIATE",
+      "mechanism": "Hook ContextWrapper / Activity 的 startActivity*，识别 ACTION_VIEW 与 TIM 显式 QQBrowserActivity / QQBrowserDelegationActivity Intent；从 data/extras 提取 URL，经 RuleEngine 匹配；优先深链，其次打开 APP 主界面，否则系统浏览器。规则字符串由 ConfigProvider 实时同步。",
+      "special": "ruleDriven",
+      "defaultOn": true
+    },
+    {
+      "id": "anti_recall",
+      "hookClass": "AntiRecallHook",
+      "title": "消息防撤回",
+      "summary": "保留已接收的撤回消息；推送拦截、元素回填、经典层阻断、灰条改写",
+      "category": "message",
+      "icon": "ic_chat",
+      "toggles": [
+        "antiRecall",
+        "keepRecallContent",
+        "blockLegacyRevoke",
+        "recallTipRewrite"
+      ],
+      "scopes": "main / :MSF / :peak / :openSdk",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "① 推送层：hook IQQNTWrapperSession$CppProxy.onMsfPush，解析 trpc.msg.olpush.OlPushService.MsgPush protobuf；C2C type=528/sub=138、群 type=732/sub=17 命中后 result=null，native 收不到撤回。② 元素回填：比较 MsgRecord.elements 类型序列并恢复原元素。③ 经典层：QQMessageFacade 撤回处理器前 setResult(null)。④ 灰条文案改为“对方尝试撤回此消息”。通过 Application.onCreate after 与直接安装双路径确保早于 NT 初始化。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "left_slip",
+      "hookClass": "UnlockLeftSlipHook",
+      "title": "左滑回复",
+      "summary": "允许对各种消息左滑引用回复",
+      "category": "message",
+      "icon": "ic_chat",
+      "toggles": [
+        "unlockLeftSlip"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "ArkHelperImpl.isSupportReply 返回 true。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "flash_pic",
+      "hookClass": "FlashPicHook",
+      "title": "闪照以图片方式打开",
+      "summary": "清除闪照标记，以普通图片查看且不销毁",
+      "category": "message",
+      "icon": "ic_chat",
+      "toggles": [
+        "flashPicAsImage"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "清除 MsgRecord.subMsgType 的 8192 闪照位。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "gag_time",
+      "hookClass": "ShowAccurateGaggedTimeHook",
+      "title": "禁言剩余时间精确到秒",
+      "summary": "被禁言剩余时间显示到秒",
+      "category": "message",
+      "icon": "ic_chat",
+      "toggles": [
+        "accurateGagTime"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "TroopGagUtils.remainingTimeToStringCountDown 自定义输出。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "input_hint",
+      "hookClass": "ChatInputHintHook",
+      "title": "输入框提示文字",
+      "summary": "输入框 hint 显示为“输入消息…”",
+      "category": "message",
+      "icon": "ic_chat",
+      "toggles": [
+        "chatInputHint"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "TimAIOInputSimpleUIVBDelegate.B 后设置 EditText hint。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "swipe_vibrate",
+      "hookClass": "DisableLeftSwipeVibrateHook",
+      "title": "禁用左滑回复震动",
+      "summary": "左滑回复时不再触发震动反馈",
+      "category": "message",
+      "icon": "ic_chat",
+      "toggles": [
+        "disableLeftSwipeVibrate"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "AIOConfigImpl / AIOConfigNtImpl.canSwipeReplyVibrate → false。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "tim_entry",
+      "hookClass": "TimEntryHook",
+      "title": "TIM「我」页 BT7274 入口",
+      "summary": "在二维码图标旁注入 BT7274 胶囊入口",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "timMineEntry"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "在 TimMineAddPdFunc 的入口区域注入胶囊按钮，点击打开 BT7274 面板。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "profile_selectable",
+      "hookClass": "TimProfileSelectableHook",
+      "title": "资料卡文字可选中",
+      "summary": "资料卡文字可长按选中 / 复制",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "profileSelectable"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "ProfileCellView 的 mTvProfileContent 设为可选中。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "hide_tab_unread",
+      "hookClass": "HideFrameTabUnreadHook",
+      "title": "隐藏底栏未读数",
+      "summary": "隐藏消息列表底栏的未读数字角标",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "hideTabUnread"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "隐藏 FrameTab 未读消息计数。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "gallery_bg",
+      "hookClass": "GalleryBgHook",
+      "title": "聊天看图透明背景",
+      "summary": "大图预览背景透明",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "galleryTransparentBg"
+      ],
+      "scopes": "main / :peak",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "RFWLayerAnimPart.updateBackgroundAlpha 参数置 0。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "qzone_ad",
+      "hookClass": "QZoneAdHook",
+      "title": "隐藏空间推荐广告",
+      "summary": "隐藏 QQ 空间 / 好友动态广告",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "hideQZoneAd"
+      ],
+      "scopes": "main / :qzone / :qzonevideo",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "QZoneAdFeedDataExtKt.isShowingRecommendAd 返回 true。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "qzone_vip_tip",
+      "hookClass": "QZoneVipTipHook",
+      "title": "隐藏空间 VIP 提示",
+      "summary": "隐藏空间头像下的 VIP 提示；副作用：小眼睛动画消失",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "hideQZoneVipTip"
+      ],
+      "scopes": "main / :qzone / :qzonevideo",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "隐藏空间头像下的 VIP 提示；属于视觉清理项，默认关闭并标注副作用。",
+      "special": "",
+      "defaultOn": false
+    },
+    {
+      "id": "qboss_ad",
+      "hookClass": "RemoveQbossAdHook",
+      "title": "移除消息列表顶栏广告",
+      "summary": "移除消息列表顶栏横幅广告",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "removeQbossAd"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "VasADBannerManager + RenewalsBannerProcessor 双拦截。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "qzone_banner",
+      "hookClass": "HideQZoneBannerHook",
+      "title": "隐藏空间顶部横幅",
+      "summary": "隐藏空间动态顶部横幅",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "hideQZoneBanner"
+      ],
+      "scopes": "main / :qzone / :qzonevideo",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "QZoneGuidePublishMoodBanner.h 置空。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "dot_one",
+      "hookClass": "RemoveDotOneHook",
+      "title": "自动去掉 .1 文件后缀",
+      "summary": "消息里 apk 文件名后的 .1 自动剥离",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "removeDotOne"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "FileElement.getFileName 读到 .1 后缀时剥掉。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "off_relationship",
+      "hookClass": "OffRelationshipHook",
+      "title": "精简陌生人资料卡关系标识",
+      "summary": "隐藏陌生人资料卡的关系标识",
+      "category": "ui_clean",
+      "icon": "ic_tune",
+      "toggles": [
+        "offRelationship"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "ProfileInStepComponent.onDataUpdate 后隐藏 RFWCardListView 及其容器。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "original_photo",
+      "hookClass": "AutoSendOriginalPhotoHook",
+      "title": "聊天自动发送原图",
+      "summary": "选图时自动勾选原图",
+      "category": "send_share",
+      "icon": "ic_send",
+      "toggles": [
+        "autoSendOriginalPhoto"
+      ],
+      "scopes": "main / :peak",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "半屏相册自动勾选原图，全屏相册 Config.z() 返回 true。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "media_limit",
+      "hookClass": "RemoveSelectedMediaHook",
+      "title": "移除选图 20 张限制",
+      "summary": "选择图片/视频不再受 20 张上限限制",
+      "category": "send_share",
+      "icon": "ic_send",
+      "toggles": [
+        "removeSelectedMediaLimit"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "SelectedMediaViewModel.V() 恒为 true。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "share_limit",
+      "hookClass": "RemoveShareLimitHook",
+      "title": "去除转发 9 人限制",
+      "summary": "转发联系人不再受 9 人上限限制",
+      "category": "send_share",
+      "icon": "ic_send",
+      "toggles": [
+        "removeShareLimit"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "绕过 ForwardRecentActivity.add2ForwardTargetList 的 9 人上限。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "join_time",
+      "hookClass": "FullTroopJoinTimeHook",
+      "title": "显示完整入群时间",
+      "summary": "群成员资料卡入群时间精确到日",
+      "category": "group",
+      "icon": "ic_groups",
+      "toggles": [
+        "fullTroopJoinTime"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "把“xxxx年加入该群”补全为“yyyy年MM月dd日加入该群”。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "sort_at",
+      "hookClass": "SortAtListHook",
+      "title": "@ 列表身份优先排序",
+      "summary": "群主 → 管理员 → 机器人 → 普通成员",
+      "category": "group",
+      "icon": "ic_groups",
+      "toggles": [
+        "sortAtList"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "@ 列表按群主、管理员、机器人、普通成员排序。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "troop_titles",
+      "hookClass": "TroopTitleUnlockHook",
+      "title": "群头衔 / 成员等级解锁",
+      "summary": "放行灰度过滤，补全空头衔并强制绑定 AIOTroopMemberLevelBlock",
+      "category": "group",
+      "icon": "ic_groups",
+      "toggles": [
+        "unlockTroopTitles"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "isAllowDisplayInAIO=true、isNewRealLevelGrayTroop=true、extDBInfo 群等级开关放行；rankTitle 为空时按专属头衔 → LV{newRealLevel} → “群成员”（不用内部 level=10315）补全；强制 AIOTroopMemberLevelBlock.h after 绑定并补发 sendMemberLevelUpdateEvent。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "channel_proxy",
+      "hookClass": "ChannelProxyHook",
+      "title": "环境检测上报拦截",
+      "summary": "拦截 trpc.o3.* 环境检测上报（实验性）",
+      "category": "system",
+      "icon": "ic_science",
+      "toggles": [
+        "channelProxyBlock"
+      ],
+      "scopes": ":MSF only",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "只在 :MSF 进程拦截 trpc.o3.* 环境检测上报；上游警告新版启用可能导致账号异常下线或冻结。",
+      "special": "",
+      "defaultOn": false
+    },
+    {
+      "id": "crash_report",
+      "hookClass": "DisableCrashReportHook",
+      "title": "禁用崩溃日志上报",
+      "summary": "拦截 QQCrashReportManager 崩溃上报入口",
+      "category": "system",
+      "icon": "ic_science",
+      "toggles": [
+        "disableCrashReport"
+      ],
+      "scopes": "所有进程",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "拦截 QQCrashReportManager 崩溃上报入口，避免日志携带模块信息。",
+      "special": "",
+      "defaultOn": true
+    },
+    {
+      "id": "anti_update",
+      "hookClass": "AntiUpdateHook",
+      "title": "屏蔽 TIM 升级弹窗",
+      "summary": "跳过 TIM 升级弹窗处理",
+      "category": "system",
+      "icon": "ic_science",
+      "toggles": [
+        "suppressUpdateDialog"
+      ],
+      "scopes": "main",
+      "applyMode": "TIM_RESTART",
+      "mechanism": "跳过 ConfigHandler 的 void(UpgradeDetailWrapper) 弹窗处理；副作用：TIM 不再主动提示升级，可能影响安全更新。",
+      "special": "",
+      "defaultOn": true
+    }
+  ],
+  "standalone": [
+    {
+      "id": "debug_log",
+      "title": "调试日志",
+      "category": "system",
+      "icon": "ic_science",
+      "toggles": [
+        "debugLog"
+      ],
+      "summary": "输出 [BT7274][D] 详细日志，用于诊断；仅影响日志，不影响 Hook 安装。",
+      "applyMode": "TIM_RESTART"
+    }
+  ],
+  "toggles": [
+    {
+      "key": "identity",
+      "title": "身份伪装总开关",
+      "summary": "控制 QUA / AppID 伪装是否生效；关闭后整个 IdentityHook 不安装",
+      "default": true,
+      "risk": "LOW",
+      "category": "identity",
+      "moduleId": "identity",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "spoofQua",
+      "title": "QUA 版本串 → QQ 9.5.0",
+      "summary": "对外上报 V1_AND_SQ_9.5.0_17430_YYB_D；QUA 是版本串，不参与登录票据",
+      "default": true,
+      "risk": "LOW",
+      "category": "identity",
+      "moduleId": "identity",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "spoofAppId",
+      "title": "AppID → QQ（高风险）",
+      "summary": "仅在非登录调用栈把 AppID 伪装成 QQ；涉及 wtlogin 票据派生，默认关闭",
+      "default": false,
+      "risk": "HIGH",
+      "category": "identity",
+      "moduleId": "identity",
+      "warning": true,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": false
+    },
+    {
+      "key": "spoofOnlyOutsideAuth",
+      "title": "AppID 仅在非登录链路生效",
+      "summary": "开启 spoofAppId 时，登录/鉴权调用栈保留 TIM 原生 AppID（局部伪装）",
+      "default": true,
+      "risk": "LOW",
+      "category": "identity",
+      "moduleId": "identity",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "featureUnlock",
+      "title": "小程序解锁总开关",
+      "summary": "控制 FeatureUnlockHook 是否安装；关闭后 unlockMiniApp 也失效",
+      "default": true,
+      "risk": "LOW",
+      "category": "identity",
+      "moduleId": "feature_unlock",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "unlockMiniApp",
+      "title": "解除 SDK 的 TIM 降级分支",
+      "summary": "QUAUtil.isTimApp() 返回 false，不再走 TIM 的残缺分支；依赖 featureUnlock",
+      "default": true,
+      "risk": "LOW",
+      "category": "identity",
+      "moduleId": "feature_unlock",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "antiRecall",
+      "title": "防撤回总开关",
+      "summary": "控制 AntiRecallHook 是否安装；关闭后下面三项防撤回子项不再生效",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "anti_recall",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "keepRecallContent",
+      "title": "保留原消息内容（回填）",
+      "summary": "按 elements 类型序列比较并回填被撤回消息；依赖 antiRecall",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "anti_recall",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "blockLegacyRevoke",
+      "title": "经典层直接阻断撤回",
+      "summary": "在 QQMessageFacade 经典层撤回处理器前 setResult(null)；依赖 antiRecall",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "anti_recall",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "recallTipRewrite",
+      "title": "灰条文案改为“对方尝试撤回此消息”",
+      "summary": "收窄到短的撤回类字符串资源；依赖 antiRecall",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "anti_recall",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "unlockLeftSlip",
+      "title": "允许各种消息左滑回复",
+      "summary": "ArkHelperImpl.isSupportReply 返回 true",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "left_slip",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "flashPicAsImage",
+      "title": "以图片方式打开闪照",
+      "summary": "清除 MsgRecord.subMsgType 的 8192 闪照位，不再销毁式查看",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "flash_pic",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "accurateGagTime",
+      "title": "被禁言剩余时间精确到秒",
+      "summary": "TroopGagUtils.remainingTimeToStringCountDown 自定义输出",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "gag_time",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "chatInputHint",
+      "title": "输入框提示文字",
+      "summary": "TimAIOInputSimpleUIVBDelegate.B 后把 EditText hint 设为“输入消息…”",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "input_hint",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "disableLeftSwipeVibrate",
+      "title": "禁用左滑回复震动",
+      "summary": "AIOConfigImpl / AIOConfigNtImpl.canSwipeReplyVibrate → false",
+      "default": true,
+      "risk": "LOW",
+      "category": "message",
+      "moduleId": "swipe_vibrate",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "fixWebViewUa",
+      "title": "WebView UA 去 TIM / MIT 标记",
+      "summary": "去掉 UA 里的 MIT/4.1.0、MIT/AND_4.1.0，年度报告与 H5 页面正常加载",
+      "default": true,
+      "risk": "LOW",
+      "category": "card_link",
+      "moduleId": "webview_ua",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "arkClickBypass",
+      "title": "Ark 卡片点击白名单绕过",
+      "summary": "ark.d.a(appName, bizSrc) 恒为 true，让 TIM 已内置的 Ark 渲染器接手",
+      "default": true,
+      "risk": "LOW",
+      "category": "card_link",
+      "moduleId": "ark_click",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "cardFallback",
+      "title": "Ark 未处理触摸时打开卡片外链",
+      "summary": "从 ArkMsgModel 的 meta / sourceUrl 提取 jumpUrl / qqdocurl / url 等 http(s) 链接交给系统浏览器",
+      "default": true,
+      "risk": "LOW",
+      "category": "card_link",
+      "moduleId": "card_fallback",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "miniAppToLink",
+      "title": "小程序分享卡转为文本链接",
+      "summary": "接收侧：在 AIOMsgItem 构造前把非游戏小程序卡片转成「标题 + 链接」文本，elementType=1",
+      "default": true,
+      "risk": "LOW",
+      "category": "card_link",
+      "moduleId": "miniapp",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "miniAppBrowser",
+      "title": "点击小程序卡片直接用外部浏览器打开",
+      "summary": "点击侧：取 meta 里的 http(s) 链接交给外部；游戏小程序与只有 mqqapi:// 的卡片保持原样",
+      "default": true,
+      "risk": "LOW",
+      "category": "card_link",
+      "moduleId": "miniapp",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "noApplet",
+      "title": "小程序分享转链接（发送侧）",
+      "summary": "JumpActivity 收到分享跳转时把 mqqapi://share/to_fri 的 Base64 标题/描述/链接改写为 text/plain 文本分享",
+      "default": true,
+      "risk": "LOW",
+      "category": "card_link",
+      "moduleId": "no_applet",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "timMineEntry",
+      "title": "TIM「我」页显示 BT7274 入口",
+      "summary": "在二维码图标旁注入 BT7274 胶囊入口，点击打开面板",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "tim_entry",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "profileSelectable",
+      "title": "资料卡文字可选中 / 复制",
+      "summary": "ProfileCellView 的 mTvProfileContent 设为可选中",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "profile_selectable",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "hideTabUnread",
+      "title": "隐藏底栏未读消息数",
+      "summary": "隐藏消息列表底栏的未读数字角标",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "hide_tab_unread",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "galleryTransparentBg",
+      "title": "聊天看图透明背景",
+      "summary": "RFWLayerAnimPart.updateBackgroundAlpha 参数置 0",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "gallery_bg",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "hideQZoneAd",
+      "title": "隐藏 QQ 空间 / 好友动态广告",
+      "summary": "QZoneAdFeedDataExtKt.isShowingRecommendAd 返回 true",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "qzone_ad",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "hideQZoneVipTip",
+      "title": "隐藏空间 VIP 提示（副作用）",
+      "summary": "隐藏空间头像下的 VIP 提示；副作用：右侧小眼睛动画会消失，默认关闭",
+      "default": false,
+      "risk": "MEDIUM",
+      "category": "ui_clean",
+      "moduleId": "qzone_vip_tip",
+      "warning": true,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": false
+    },
+    {
+      "key": "removeQbossAd",
+      "title": "移除消息列表顶栏横幅广告",
+      "summary": "VasADBannerManager + RenewalsBannerProcessor 双拦截",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "qboss_ad",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "hideQZoneBanner",
+      "title": "隐藏空间动态顶部横幅",
+      "summary": "QZoneGuidePublishMoodBanner.h 置空",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "qzone_banner",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "removeDotOne",
+      "title": "自动移除 apk 文件后的 .1",
+      "summary": "FileElement.getFileName 读到 .1 后缀时剥掉",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "dot_one",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "offRelationship",
+      "title": "精简陌生人资料卡关系标识",
+      "summary": "ProfileInStepComponent.onDataUpdate 后隐藏 RFWCardListView 及其容器",
+      "default": true,
+      "risk": "LOW",
+      "category": "ui_clean",
+      "moduleId": "off_relationship",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "fullTroopJoinTime",
+      "title": "显示完整群成员入群时间",
+      "summary": "群成员资料卡入群时间从“xxxx年加入该群”补全为“yyyy年MM月dd日加入该群”",
+      "default": true,
+      "risk": "LOW",
+      "category": "group",
+      "moduleId": "join_time",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "sortAtList",
+      "title": "@ 列表群主 / 管理员优先排序",
+      "summary": "群主排最前，其次管理员、机器人、普通成员",
+      "default": true,
+      "risk": "LOW",
+      "category": "group",
+      "moduleId": "sort_at",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "unlockTroopTitles",
+      "title": "显示群成员等级 / 群头衔标识",
+      "summary": "放行 isAllowDisplayInAIO / isNewRealLevelGrayTroop / extDBInfo 过滤，补全空头衔并强制 AIOTroopMemberLevelBlock 绑定",
+      "default": true,
+      "risk": "LOW",
+      "category": "group",
+      "moduleId": "troop_titles",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "autoSendOriginalPhoto",
+      "title": "聊天自动发送原图",
+      "summary": "半屏相册自动勾选原图，全屏相册 Config.z() 返回 true",
+      "default": true,
+      "risk": "LOW",
+      "category": "send_share",
+      "moduleId": "original_photo",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "removeSelectedMediaLimit",
+      "title": "移除选择媒体 20 张限制",
+      "summary": "SelectedMediaViewModel.V() 恒为 true，可选更多图片/视频",
+      "default": true,
+      "risk": "LOW",
+      "category": "send_share",
+      "moduleId": "media_limit",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "removeShareLimit",
+      "title": "去除转发 9 名联系人限制",
+      "summary": "绕过 ForwardRecentActivity.add2ForwardTargetList 的 9 人上限",
+      "default": true,
+      "risk": "LOW",
+      "category": "send_share",
+      "moduleId": "share_limit",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "suppressUpdateDialog",
+      "title": "屏蔽 TIM 升级弹窗",
+      "summary": "跳过 ConfigHandler 的 void(UpgradeDetailWrapper) 升级弹窗处理；副作用：TIM 不再主动提示升级",
+      "default": true,
+      "risk": "LOW",
+      "category": "system",
+      "moduleId": "anti_update",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "channelProxyBlock",
+      "title": "拦截 trpc.o3.* 环境检测上报（实验性）",
+      "summary": "只在 :MSF 进程拦截；上游警告新版启用可能导致账号异常下线或冻结，默认关闭",
+      "default": false,
+      "risk": "HIGH",
+      "category": "system",
+      "moduleId": "channel_proxy",
+      "warning": true,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": false
+    },
+    {
+      "key": "disableCrashReport",
+      "title": "禁用崩溃日志上报",
+      "summary": "拦截 QQCrashReportManager 崩溃上报入口，避免日志携带模块信息",
+      "default": true,
+      "risk": "LOW",
+      "category": "system",
+      "moduleId": "crash_report",
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    },
+    {
+      "key": "debugLog",
+      "title": "输出调试日志",
+      "summary": "在 LSPosed 日志输出 [BT7274][D] 详细日志；当前需重启 TIM 生效（Config 在进程启动时读取）",
+      "default": true,
+      "risk": "LOW",
+      "category": "system",
+      "moduleId": null,
+      "warning": false,
+      "applyMode": "TIM_RESTART",
+      "kind": "boolean",
+      "presetEligible": true
+    }
+  ],
+  "presets": {
+    "minimal": {
+      "name": "极简模式",
+      "rule": "仅开启 消息增强 + 界面净化 中 defaultOn 且 LOW 风险的项；其余关闭",
+      "on": [
+        "antiRecall",
+        "keepRecallContent",
+        "blockLegacyRevoke",
+        "recallTipRewrite",
+        "unlockLeftSlip",
+        "flashPicAsImage",
+        "accurateGagTime",
+        "chatInputHint",
+        "disableLeftSwipeVibrate",
+        "timMineEntry",
+        "profileSelectable",
+        "hideTabUnread",
+        "galleryTransparentBg",
+        "hideQZoneAd",
+        "removeQbossAd",
+        "hideQZoneBanner",
+        "removeDotOne",
+        "offRelationship"
+      ]
+    },
+    "daily": {
+      "name": "日常模式（推荐）",
+      "rule": "所有 defaultOn 的 LOW 风险项；默认关闭/中高风险保持关闭",
+      "on": [
+        "identity",
+        "spoofQua",
+        "spoofOnlyOutsideAuth",
+        "featureUnlock",
+        "unlockMiniApp",
+        "antiRecall",
+        "keepRecallContent",
+        "blockLegacyRevoke",
+        "recallTipRewrite",
+        "unlockLeftSlip",
+        "flashPicAsImage",
+        "accurateGagTime",
+        "chatInputHint",
+        "disableLeftSwipeVibrate",
+        "fixWebViewUa",
+        "arkClickBypass",
+        "cardFallback",
+        "miniAppToLink",
+        "miniAppBrowser",
+        "noApplet",
+        "timMineEntry",
+        "profileSelectable",
+        "hideTabUnread",
+        "galleryTransparentBg",
+        "hideQZoneAd",
+        "removeQbossAd",
+        "hideQZoneBanner",
+        "removeDotOne",
+        "offRelationship",
+        "fullTroopJoinTime",
+        "sortAtList",
+        "unlockTroopTitles",
+        "autoSendOriginalPhoto",
+        "removeSelectedMediaLimit",
+        "removeShareLimit",
+        "suppressUpdateDialog",
+        "disableCrashReport",
+        "debugLog"
+      ]
+    },
+    "full": {
+      "name": "完整增强",
+      "rule": "日常模式 + 经用户二次确认后启用 MEDIUM 项；HIGH 项永不自动启用",
+      "on": [
+        "identity",
+        "spoofQua",
+        "spoofOnlyOutsideAuth",
+        "featureUnlock",
+        "unlockMiniApp",
+        "antiRecall",
+        "keepRecallContent",
+        "blockLegacyRevoke",
+        "recallTipRewrite",
+        "unlockLeftSlip",
+        "flashPicAsImage",
+        "accurateGagTime",
+        "chatInputHint",
+        "disableLeftSwipeVibrate",
+        "fixWebViewUa",
+        "arkClickBypass",
+        "cardFallback",
+        "miniAppToLink",
+        "miniAppBrowser",
+        "noApplet",
+        "timMineEntry",
+        "profileSelectable",
+        "hideTabUnread",
+        "galleryTransparentBg",
+        "hideQZoneAd",
+        "removeQbossAd",
+        "hideQZoneBanner",
+        "removeDotOne",
+        "offRelationship",
+        "fullTroopJoinTime",
+        "sortAtList",
+        "unlockTroopTitles",
+        "autoSendOriginalPhoto",
+        "removeSelectedMediaLimit",
+        "removeShareLimit",
+        "suppressUpdateDialog",
+        "disableCrashReport",
+        "debugLog"
+      ],
+      "confirmToEnable": [
+        "hideQZoneVipTip"
+      ],
+      "neverAuto": [
+        "spoofAppId",
+        "channelProxyBlock"
+      ]
+    }
+  },
+  "linkRuleConfigs": [
+    {
+      "key": "linkPkgBili",
+      "type": "string",
+      "title": "第三方哔哩哔哩包名",
+      "domains": [
+        "bilibili.com",
+        "b23.tv",
+        "bili2233.cn",
+        "bili22.cn",
+        "bili33.cn"
+      ]
+    },
+    {
+      "key": "linkPkgXhs",
+      "type": "string",
+      "title": "小红书国际版包名",
+      "domains": [
+        "xiaohongshu.com",
+        "xhslink.com",
+        "xhs.cn",
+        "xiaohongshu.net"
+      ]
+    },
+    {
+      "key": "linkOpenRules",
+      "type": "string(lines)",
+      "title": "自定义域名规则",
+      "format": "每行一个 domain=package，优先于内置域名规则；# 开头为注释"
+    }
+  ],
+  "runtimeConfigKeys": [
+    "lastRunVersionCode"
+  ],
+  "uiSettingKeys": [
+    "uiStyle",
+    "colorMode(planned)",
+    "monet(planned)",
+    "themeSeed(planned)",
+    "autoUpdate",
+    "lastRunVersionCode"
+  ]
+}
