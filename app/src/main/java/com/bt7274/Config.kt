@@ -74,6 +74,11 @@ object Config {
     // ---- ⑪ 群头衔与成员等级（v2.3，QQ × TIM 差异对照）----
     @Volatile var unlockTroopTitles = true        // 放行群成员等级/群头衔的灰度过滤（TroopMemberLevel 灰度恒 true）
 
+    // ---- ⑫ 链接跳转 APP（v3.4）----
+    @Volatile var linkPkgBili = ""                // 第三方哔哩哔哩包名（bilibili.com / b23.tv 等）
+    @Volatile var linkPkgXhs = ""                 // 小红书国际版包名（xiaohongshu.com / xhslink.com 等）
+    @Volatile var linkOpenRules = ""              // 额外规则，每行一个：domain=package
+
     private var prefs: XSharedPreferences? = null
 
     fun init(modulePath: String?) {
@@ -122,12 +127,33 @@ object Config {
             fullTroopJoinTime = p.getBoolean("fullTroopJoinTime", fullTroopJoinTime)
             sortAtList = p.getBoolean("sortAtList", sortAtList)
             unlockTroopTitles = p.getBoolean("unlockTroopTitles", unlockTroopTitles)
+            linkPkgBili = p.getString("linkPkgBili", linkPkgBili) ?: ""
+            linkPkgXhs = p.getString("linkPkgXhs", linkPkgXhs) ?: ""
+            linkOpenRules = p.getString("linkOpenRules", linkOpenRules) ?: ""
         } catch (t: Throwable) {
             L.log("Config.init fallback: $t")
         }
     }
 
     fun reload() = init(null)
+
+    /**
+     * 从模块 App 的只读 ConfigProvider 同步链接跳转配置。
+     * 用于 TIM 进程读不到模块私有偏好文件（Android 17 / LSPosed prefs 0660）的场景；
+     * 失败时保留当前值（通常是启动时 XSharedPreferences 读到的值或空默认值）。
+     */
+    fun syncLinkConfig(ctx: Context?) {
+        if (ctx == null) return
+        try {
+            val uri = android.net.Uri.parse("content://com.bt7274.config")
+            val b = ctx.contentResolver.call(uri, "link", null, null) ?: return
+            linkPkgBili = b.getString("linkPkgBili", "") ?: ""
+            linkPkgXhs = b.getString("linkPkgXhs", "") ?: ""
+            linkOpenRules = b.getString("linkOpenRules", "") ?: ""
+        } catch (t: Throwable) {
+            L.dbg("Config.syncLinkConfig failed: $t")
+        }
+    }
 
     /** 供模块 UI 写入（同一 prefs 文件）；可读性由 UI 侧调用 makeWorldReadable 处理 */
     fun edit(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

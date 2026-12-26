@@ -60,52 +60,86 @@ object MiniAppHook {
 
     private fun installConvert(cl: ClassLoader) = L.safe("miniapp:convert-hook") {
         val recordCls = XposedHelpers.findClass(MSG_RECORD, cl)
-        val elementCls = XposedHelpers.findClass(MSG_ELEMENT, cl)
-        val textCls = XposedHelpers.findClass(TEXT_ELEMENT, cl)
 
         XposedHelpers.findAndHookMethod(recordCls, "getElements", object : XC_MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) {
                 try {
                     val rec = p.thisObject ?: return
                     val list = p.result as? ArrayList<*> ?: return
-                    if (list.isEmpty()) return
-
-                    var arkData: String? = null
-                    for (e in list) {
-                        if (e == null) continue
-                        val ark = runCatching { XposedHelpers.getObjectField(e, "arkElement") }.getOrNull() ?: continue
-                        val data = runCatching { XposedHelpers.getObjectField(ark, "bytesData") as? String }.getOrNull()
-                        if (!data.isNullOrBlank()) {
-                            arkData = data
-                            break
-                        }
-                    }
-                    val raw = arkData ?: return
-                    val link = parseMiniApp(raw) ?: return
-
-                    val text = link.prompt + "\n" + link.url
-                    val te = XposedHelpers.newInstance(textCls)
-                    XposedHelpers.setObjectField(te, "content", text)
-                    val me = XposedHelpers.newInstance(elementCls)
-                    // 关键：与 QAux MsgBuilder.nt_build_text 一致，文本元素 elementType 必须为 1。
-                    // v2.9 及之前漏设（默认 0），首屏按 textElement 显示文本，二次刷新时
-                    // AIOUnsuportContentComponent 按 elementType 判型找不到类型 → “该消息类型暂不支持查看”。
-                    runCatching { XposedHelpers.setIntField(me, "elementType", 1) }
-                    XposedHelpers.setObjectField(me, "textElement", te)
-
-                    @Suppress("UNCHECKED_CAST")
-                    val mutable = list as ArrayList<Any>
-                    mutable.clear()
-                    mutable.add(me)
-                    runCatching { XposedHelpers.setIntField(rec, "msgType", 2) }
-                    runCatching { XposedHelpers.setIntField(rec, "subMsgType", 0) }
-                    L.dbg("miniapp: converted card -> text link: $text")
+                    convertRecord(rec, list)
                 } catch (t: Throwable) {
                     L.dbg("miniapp: convert error: $t")
                 }
             }
         })
-        L.log("miniapp: 接收侧小程序卡片转文本链接已挂（MsgRecord.getElements）")
+
+        // 关键时机：LMsgListUtil.f(MsgRecord, boolean) 是 createMsgItemByType 的私有实现，
+        // 在 AIOMsgItem 构造之前把 MsgRecord 改成文本，后续 holder 才会按文本类型选择；
+        // 只在 getElements 里改的话，AIOMsgItem 已按原 Ark/未知类型建好，刷新后仍落到 AIOUnsuportContentComponent。
+        L.safe("miniapp:create-item") {
+            val util = XposedHelpers.findClass("MsgListUtil", cl)
+            val m = util.declaredMethods.firstOrNull {
+                it.name == "f" && it.parameterTypes.size == 2 &&
+                        it.parameterTypes[0].name == MSG_RECORD &&
+                        it.returnType.name == "com.tencent.mobileqq.aio.msg.AIOMsgItem"
+            }
+            if (m == null) {
+                L.log("miniapp: MISS MsgListUtil.f(MsgRecord,boolean)")
+                return@safe
+            }
+            de.robv.android.xposed.XposedBridge.hookMethod(m, object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) {
+                    try {
+                        val rec = p.args.getOrNull(0) ?: return
+                        @Suppress("UNCHECKED_CAST")
+                        val list = XposedHelpers.getObjectField(rec, "elements") as? ArrayList<*> ?: return
+                        convertRecord(rec, list)
+                    } catch (t: Throwable) {
+                        L.dbg("miniapp: create-item convert error: $t")
+                    }
+                }
+            })
+            L.log("miniapp: MsgListUtil.f before 转换已挂（AIOMsgItem 构造前）")
+        }
+        L.log("miniapp: 接收侧小程序卡片转文本链接已挂（MsgRecord.getElements + MsgListUtil.f）")
+    }
+
+    /** 把 MsgRecord 里的小程序 Ark 元素替换成标准文本元素；成功返回 true。 */
+    private fun convertRecord(rec: Any, list: ArrayList<*>): Boolean {
+        if (list.isEmpty()) return false
+        var arkData: String? = null
+        for (e in list) {
+            if (e == null) continue
+            val ark = runCatching { XposedHelpers.getObjectField(e, "arkElement") }.getOrNull() ?: continue
+            val data = runCatching { XposedHelpers.getObjectField(ark, "bytesData") as? String }.getOrNull()
+            if (!data.isNullOrBlank()) {
+                arkData = data
+                break
+            }
+        }
+        val raw = arkData ?: return false
+        val link = parseMiniApp(raw) ?: return false
+
+        // 延迟解析类，确保由宿主 ClassLoader 加载
+        val cl = rec.javaClass.classLoader
+        val elementCls = XposedHelpers.findClass(MSG_ELEMENT, cl)
+        val textCls = XposedHelpers.findClass(TEXT_ELEMENT, cl)
+        val text = link.prompt + "\n" + link.url
+        val te = XposedHelpers.newInstance(textCls)
+        XposedHelpers.setObjectField(te, "content", text)
+        val me = XposedHelpers.newInstance(elementCls)
+        // 与 QAux MsgBuilder.nt_build_text 一致：文本元素 elementType 必须为 1
+        XposedHelpers.setIntField(me, "elementType", 1)
+        XposedHelpers.setObjectField(me, "textElement", te)
+
+        @Suppress("UNCHECKED_CAST")
+        val mutable = list as ArrayList<Any>
+        mutable.clear()
+        mutable.add(me)
+        runCatching { XposedHelpers.setIntField(rec, "msgType", 2) }
+        runCatching { XposedHelpers.setIntField(rec, "subMsgType", 0) }
+        L.dbg("miniapp: converted card -> text link: $text")
+        return true
     }
 
     // ---------------- B. 点击侧：小程序卡片 → 系统浏览器 ----------------
@@ -130,11 +164,9 @@ object MiniAppHook {
                         if (isGameMiniApp(app, prompt, meta, metaStr)) return
                         val url = pickHttpUrl(meta) ?: return
                         val ctx = resolveContext(self) ?: return
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        ctx.startActivity(intent)
+                        LinkRouter.open(ctx, url)
                         p.result = true
-                        L.log("miniapp: 点击小程序卡片 → 系统浏览器 $url")
+                        L.log("miniapp: 点击小程序卡片 → ${if (LinkRouter.hasPackageFor(url)) "配置的 APP / 浏览器兜底" else "系统浏览器"} $url")
                     } catch (t: Throwable) {
                         L.dbg("miniapp: click intercept error: $t")
                     }
@@ -169,6 +201,13 @@ object MiniAppHook {
 
     private fun isHttp(s: String): Boolean = s.startsWith("http://") || s.startsWith("https://")
 
+    /**
+     * v3.4：按用户要求，裸首页（如 https://www.bilibili.com）也照样转成链接；
+     * 点击时由 LinkRouter 决定用配置的第三方 APP 还是系统浏览器打开。
+     * 仅过滤无 scheme 的 m.q.qq.com/a/s/<token> 落地页（本来就是非 http，交由 isHttp 处理即可）。
+     */
+    private fun isUsableBrowserUrl(s: String): Boolean = isHttp(s)
+
     /** meta 可能直接是 {"detail_1":{...}}，也兼容把它当作整份 Ark JSON 传入 */
     private fun pickHttpUrl(metaOrJson: JSONObject): String? {
         val meta = metaOrJson.optJSONObject("meta") ?: metaOrJson
@@ -176,18 +215,18 @@ object MiniAppHook {
         meta.optJSONObject("detail_1")?.let { d ->
             for (k in URL_KEYS) {
                 val v = d.optString(k)
-                if (isHttp(v)) return v
+                if (isUsableBrowserUrl(v)) return v
             }
         }
         meta.optJSONObject("miniapp")?.let { m ->
             for (k in URL_KEYS) {
                 val v = m.optString(k)
-                if (isHttp(v)) return v
+                if (isUsableBrowserUrl(v)) return v
             }
         }
         for (k in URL_KEYS) {
             val v = meta.optString(k)
-            if (isHttp(v)) return v
+            if (isUsableBrowserUrl(v)) return v
         }
         val it = meta.keys()
         while (it.hasNext()) {

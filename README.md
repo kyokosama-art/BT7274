@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v3.0-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v3.4.1-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -42,7 +42,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * **克制的灰条提示**：文案显示为“对方尝试撤回此消息”。
 
 * 🧩 **小程序增强**
-* **分享卡变文本链接**：收到的小程序分享卡（`com.tencent.miniapp*`）若不是游戏小程序且带 http(s) 链接，会替换成“标题 + 链接”的普通文本消息，不再是 Ark 小程序卡片。构造文本 `MsgElement` 时设置 `elementType=1`，避免 TIM 二次刷新时落入“该消息类型暂不支持查看”。
+* **分享卡变文本链接**：收到的小程序分享卡（`com.tencent.miniapp*`）若不是游戏小程序且带 http(s) 链接，会替换成“标题 + 链接”的普通文本消息，不再是 Ark 小程序卡片（含只有裸首页 `https://www.bilibili.com` 的泛 B 站卡片）。在 `MsgListUtil.f(MsgRecord,boolean)`（`createMsgItemByType`）构造 `AIOMsgItem` **之前**完成替换，文本 `MsgElement` 设 `elementType=1`，避免 TIM 二次刷新时落入 `AIOUnsuportContentComponent` 的“该消息类型暂不支持查看”。
   * **点击直接走系统浏览器**：拦截小程序卡片点击，从 `meta.detail_1.qqdocurl / url` 或 `meta.miniapp.jumpUrl` 取 http(s) 链接交给系统浏览器；游戏小程序与只有 `mqqapi://` 的卡片保持原样。
   * **发送侧分享转链接**：分享跳转时把 `mqqapi://share/to_fri` 的 Base64 标题 / 描述 / 链接改写成普通文本分享。
 
@@ -78,6 +78,11 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * **检测更新**：设置面板新增「更新 · GitHub Releases」卡片，显示当前版本与更新源；点击“检测更新”请求 `api.github.com/repos/kyokosama-art/BT7274/releases`，对比版本号，有新版时显示更新说明。
   * **自动更新（默认开启）**：打开设置面板时自动检测；发现新版本自动下载 APK，校验包名必须为 `com.bt7274` 且 `versionCode` 高于当前版本，再拉起系统安装器确认安装（首次需允许“安装未知应用”）。
   * 只用 HTTPS 访问 GitHub，不发送本地数据；更新逻辑为纯平台 `HttpURLConnection + org.json`，不引入第三方库。
+
+* 🔗 **链接跳转 APP（v3.4）**
+  * 设置面板新增「⑫ 链接跳转 APP」输入区：填写**第三方哔哩哔哩包名**（匹配 `bilibili.com / b23.tv / bili2233.cn` 等域名）与**小红书国际版包名**（匹配 `xiaohongshu.com / xhslink.com / xhs.cn` 等域名），还支持额外 `domain=package` 规则。
+  * TIM 中点击任意 http(s) 链接（文本消息链接、转链接后的小程序分享、卡片兜底）时，按域名匹配到已安装的配置 APP：APP 声明了该域名的 intent-filter 就直接深链进对应页面，否则回退打开该 APP 主界面；未配置/未安装则仍走系统浏览器。v3.4.1 起同时拦截 TIM 文本链接实际走的 `QQBrowserActivity / QQBrowserDelegationActivity` 显式 Intent（从 data/extras 中提取 URL），不再只拦 `ACTION_VIEW`。
+  * TIM 进程通过只读 `ContentProvider`（`content://com.bt7274.config`）跨进程读取模块 App 保存的包名配置，避开 Android 17 / LSPosed 下偏好文件 0660 不可读的问题；修改后需强停 TIM 重启才生效。实现需要 `QUERY_ALL_PACKAGES` 权限才能查询并拉起用户填写的任意包名。
 
 <details>
 <summary><b>📦 查看全部 32 个 Hook 模块</b></summary>
@@ -131,7 +136,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
-最新版本 **v3.0**（`versionCode 21`）：`BT7274-v3.0.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
+最新版本 **v3.4.1**（`versionCode 26`）：`BT7274-v3.4.1.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
 
 ## 🚀 使用方法
 
@@ -142,7 +147,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 步骤：
 
-1. 安装 `BT7274-v3.0.apk`（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
+1. 安装 `BT7274-v3.4.1.apk`（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
 2. 打开 LSPosed 管理器 → 模块 → 启用 **BT7274**；作用域**只勾选** `com.tencent.tim`。
 3. 强制停止 TIM 后重新打开（身份配置与大部分 Hook 只在 TIM 启动时装配）。
 4. 打开设置面板有两种方式：
@@ -185,6 +190,13 @@ cd BT7274
 ```
 
 离线环境（无 AGP 缓存）的完整 SDK 工具链构建流水线、各模块的 Hook 目标与 dex 依据，见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+
+## 🏷️ 版本号约定
+
+- **大版本 X（如 4.0）**：仅用于 UI 页面整体重做/大幅改版；
+- **次版本 Y（如 3.5）**：新增功能；
+- **修订号 Z（如 3.4.1）**：Bug 修复、兼容性修复、性能/稳定性改进、打包/签名调整等不增加新功能的改动。
+- `versionCode` 每次发布仍递增。
 
 ## 🙏 致谢
 

@@ -21,6 +21,7 @@ import com.bt7274.hooks.FlashPicHook
 import com.bt7274.hooks.FullTroopJoinTimeHook
 import com.bt7274.hooks.HideQZoneBannerHook
 import com.bt7274.hooks.IdentityHook
+import com.bt7274.hooks.LinkJumpHook
 import com.bt7274.hooks.MiniAppHook
 import com.bt7274.hooks.NoAppletHook
 import com.bt7274.hooks.OffRelationshipHook
@@ -56,7 +57,7 @@ class HookEntry : IXposedHookLoadPackage {
         val cl = lpparam.classLoader
 
         Config.init(null)
-        L.log("BT7274 v3.0 load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
+        L.log("BT7274 v3.4.1 load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
                 "card=${Config.cardFallback} recall=${Config.antiRecall} " +
                 "ark=${Config.arkClickBypass} ua=${Config.fixWebViewUa}")
 
@@ -115,6 +116,7 @@ class HookEntry : IXposedHookLoadPackage {
             if (Config.fullTroopJoinTime) L.safe("mod:troopjointime") { FullTroopJoinTimeHook.install(cl) }
             if (Config.sortAtList) L.safe("mod:sortat") { SortAtListHook.install(cl) }
             if (Config.unlockTroopTitles) L.safe("mod:trooprank") { TroopTitleUnlockHook.install(cl) }
+            L.safe("mod:linkjump") { LinkJumpHook.install(cl) }
         }
         if (isMain || isQzone) {
             if (Config.hideQZoneAd) L.safe("mod:qzonead") { QZoneAdHook.install(cl) }

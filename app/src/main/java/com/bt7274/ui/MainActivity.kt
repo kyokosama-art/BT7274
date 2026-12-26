@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -138,6 +139,11 @@ class MainActivity : Activity() {
 
         section(content, "⑪ 群头衔与成员等级（v2.3）",
             Row("unlockTroopTitles", "显示群成员等级 / 群头衔标识", "对照 QQ：TIM 的 isNewRealLevelGrayTroop 受灰名单限制、QQ 工具方法恒 true；本项放行 TIM 服务层/工具层/配置层的灰度过滤，让群成员等级、头衔等标识按 QQ 逻辑显示"))
+
+        inputSection(content, "⑫ 链接跳转 APP（v3.4）",
+            InputRow("linkPkgBili", "第三方哔哩哔哩包名", "bilibili.com / b23.tv 等链接改用此 APP 打开；留空则走浏览器", "如 tv.danmaku.bili 或 com.bilibili.app.in"),
+            InputRow("linkPkgXhs", "小红书国际版包名", "xiaohongshu.com / xhslink.com 等链接改用此 APP 打开；留空则走浏览器", "如 com.xingin.xhs"),
+            InputRow("linkOpenRules", "其它映射（每行一个 domain=package）", "命中域名时优先用对应 APP 打开；填好后强停 TIM 重启生效", "example.com=com.example.app", multiline = true))
 
         content.addView(buildFooter())
 
@@ -438,6 +444,77 @@ class MainActivity : Activity() {
 
     // ---------------- sections & rows ----------------
 
+    private data class InputRow(
+        val key: String,
+        val title: String,
+        val summary: String,
+        val hint: String,
+        val multiline: Boolean = false
+    )
+
+    /**
+     * 文本输入卡片：用于填写跳转 APP 的包名 / domain=package 规则。
+     * 输入即写入 SharedPreferences（同 prefs 文件，保持 world-readable）；TIM 进程需强停重启后重新读取 Config。
+     */
+    private fun inputSection(parent: LinearLayout, title: String, vararg rows: InputRow) {
+        parent.addView(TextView(this).apply {
+            text = title
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(primary)
+            letterSpacing = 0.06f
+            setPadding(dp(6), dp(24), 0, dp(8))
+        })
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surface, dp(24), outline)
+            elevation = dp(1).toFloat()
+            setPadding(dp(16), dp(10), dp(16), dp(14))
+        }
+        rows.forEachIndexed { index, row ->
+            if (index > 0) card.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(10) }
+                setBackgroundColor(0xFFE6EFEC.toInt())
+            })
+            card.addView(TextView(this).apply {
+                text = row.title
+                textSize = 15f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(textMain)
+                setPadding(0, dp(8), 0, 0)
+            })
+            card.addView(TextView(this).apply {
+                text = row.summary
+                textSize = 12f
+                setTextColor(textSub)
+                setLineSpacing(dp(1).toFloat(), 1f)
+                setPadding(0, dp(2), 0, dp(6))
+            })
+            val edit = EditText(this).apply {
+                setText(prefs.getString(row.key, "") ?: "")
+                hint = row.hint
+                textSize = 13f
+                setTextColor(textMain)
+                setHintTextColor(0xFF93A6A1.toInt())
+                isSingleLine = !row.multiline
+                if (row.multiline) { minLines = 2; gravity = Gravity.TOP or Gravity.START }
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                background = rounded(0xFFF2F7F5.toInt(), dp(14), 0xFFD9E6E2.toInt())
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: android.text.Editable?) {
+                        // commit 同步落盘后再 chmod，避免 apply 异步写入把刚设好的 0644 又覆盖回 0660
+                        prefs.edit().putString(row.key, s?.toString() ?: "").commit()
+                        makePrefsWorldReadable()
+                    }
+                })
+            }
+            card.addView(edit)
+        }
+        parent.addView(card)
+    }
+
     private fun section(parent: LinearLayout, title: String, vararg rows: Row) {
         parent.addView(TextView(this).apply {
             text = title
@@ -541,6 +618,22 @@ class MainActivity : Activity() {
     private fun makePrefsWorldReadable() {
         try {
             XSharedPreferences("com.bt7274", Config.PREFS_NAME).makeWorldReadable()
+        } catch (_: Throwable) {
+        }
+        // Android 17 / LSPosed 的模块偏好文件可能被重定向到 /data/misc/apexdata/.../prefs/<pkg>/<name>.xml，
+        // XSharedPreferences.makeWorldReadable() 在模块自身进程里不一定能定位到它；直接向 ContextImpl 要真实路径再 chmod 0644，
+        // 否则 TIM 进程的 XSharedPreferences 读不到字符串配置（如 linkPkgBili / linkPkgXhs）。
+        try {
+            val app = applicationContext
+            val base = (app as? android.content.ContextWrapper)?.baseContext ?: app
+            val m = base.javaClass.getDeclaredMethod("getSharedPreferencesPath", String::class.java)
+            m.isAccessible = true
+            val f = m.invoke(base, Config.PREFS_NAME) as? File ?: return
+            if (f.exists()) {
+                f.setReadable(true, false)
+                f.setWritable(true, true)
+                f.parentFile?.setExecutable(true, false)
+            }
         } catch (_: Throwable) {
         }
     }
