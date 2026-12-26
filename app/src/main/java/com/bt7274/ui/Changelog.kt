@@ -6,6 +6,26 @@ object Changelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            36L, "5.1.1", "原生群接龙（QQ TeamUp）+ 酷安等自定义域名跳转修复",
+            """
+            • 群接龙改为对接 QQ 原生实现：QQ 中「群接龙」内部名 TeamUp（com.tencent.mobileqq.troop.teamup；Kernel applyTeamUp/getTeamUpList/getTeamUpDetail/postTeamUp 等）；TIM 4.1.0 保留了 TeamUp 页面、Kernel 接口与 mqqapi://group/group_teamup JumpAction，但没放入口
+            • 「群接龙」页新增原生入口：填 TIM 群号后调起 TIM 内置 TeamUp 发布页（page_name=publish）或本群接龙列表（page_name=list）；原文本接龙保留为备用
+            • 修复 coolapk.com → com.coolapk.market 不跳转：改由拥有 QUERY_ALL_PACKAGES 的模块 App 进程通过 ConfigProvider.resolve 解析目标包/深链/主 Activity，再以显式组件 Intent 启动（TIM 进程对酷安等仅声明 http 链接的包不可见）
+            • 保留 Dock 标签居中、周期心跳、独立变更历史、appliedSnapshot、图标修复等 5.0.0 全部内容；版本 5.1.1（versionCode 36）
+            """.trimIndent()
+        ),
+        Entry(
+            35L, "5.1.0", "群接龙工具 + 自定义域名跳转修复",
+            """
+            • 新增「群接龙」工具：首页快捷操作进入；填写标题与成员/项目（每行一条），自动生成带编号的文本接龙草稿并实时预览；支持复制到剪贴板、发送到 TIM（系统分享选择群）、清空草稿；草稿本机保存
+            • 修复自定义域名规则不能跳转酷安等第三方 APP：改为由模块 App 进程（拥有 QUERY_ALL_PACKAGES）解析目标 Activity，再以显式组件 Intent 启动；TIM 进程本身没有该权限，旧逻辑对 com.coolapk.market 这类仅声明 http 链接的包不可见，会误判未安装/无启动入口并留在 TIM 浏览器
+            • 解析结果仍优先深链（ACTION_VIEW + data），其次 APP 主界面；Provider 不可用时回退旧本地解析；规则匹配仍由共享 RuleEngine 完成
+            • 修复底部 Dock 文字与图标居中对齐（标签 WRAP_CONTENT + Gravity.CENTER）
+            • 周期心跳（每 60 秒）+ 独立持久化配置变更历史（最近 100 条）+ 遥测投递失败重试
+            • 版本 5.1.0（versionCode 35）；更新后请强制停止并重启 TIM 加载新模块
+            """.trimIndent()
+        ),
+        Entry(
             34L, "5.0.0", "BT7274 5.0.0 正式版",
             """
             🎉 UI 2.0 正式版：首页、功能、规则、日志、设置五个一级页面全部完成

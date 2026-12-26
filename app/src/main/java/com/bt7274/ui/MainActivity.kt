@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private var ruleTestUrl: String = ""
     private var ruleTestMatch: RuleEngine.Match? = null
     private var ruleTestDone: Boolean = false
+    private var solitaireOpen: Boolean = false
+    private var solitairePreview: TextView? = null
     private lateinit var updateStatus: TextView
     private lateinit var updateButton: TextView
     private var lastUpdateStatusText: String = "尚未检测更新"
@@ -183,6 +185,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (solitaireOpen) {
+            closeSolitaireTool()
+            return
+        }
         val detail = detailModuleId
         if (detail != null) {
             closeModuleDetail()
@@ -305,6 +311,7 @@ class MainActivity : Activity() {
     private fun renderDestination(destination: Int) {
         selectedDestination = destination.coerceIn(0, 4)
         detailModuleId = null
+        solitaireOpen = false
         appBar.visibility = View.VISIBLE
         navigationBar.visibility = View.VISIBLE
         val scrollView: ScrollView = when (selectedDestination) {
@@ -598,18 +605,18 @@ class MainActivity : Activity() {
 
     private fun buildHomeQuickActions(): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        val labels = listOf("管理功能" to 1, "链接规则" to 2, "运行诊断" to 3)
+        val labels = listOf("管理功能" to 1, "链接规则" to 2, "群接龙" to -1, "运行诊断" to 3)
         labels.forEachIndexed { index, pair ->
             addView(TextView(this@MainActivity).apply {
                 text = pair.first
-                textSize = 13f
+                textSize = 12.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setTextColor(textMain)
                 gravity = Gravity.CENTER
                 setPadding(dp(4), dp(12), dp(4), dp(12))
                 background = rounded(surface, dp(16), outline)
                 isClickable = true
-                setOnClickListener { renderDestination(pair.second) }
+                setOnClickListener { if (pair.second == -1) showSolitaireTool() else renderDestination(pair.second) }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 if (index > 0) marginStart = dp(8)
             })
@@ -2083,6 +2090,287 @@ class MainActivity : Activity() {
         setLineSpacing(dpf(1.6f), 1f)
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(8), dp(8), dp(8))
+    }
+
+    // ==================== Stage 7：群接龙工具 ====================
+
+    private fun showSolitaireTool() {
+        solitaireOpen = true
+        detailModuleId = null
+        appBar.visibility = View.GONE
+        navigationBar.visibility = View.GONE
+        renderSolitairePage()
+    }
+
+    private fun closeSolitaireTool() {
+        solitaireOpen = false
+        solitairePreview = null
+        appBar.visibility = View.VISIBLE
+        navigationBar.visibility = View.VISIBLE
+        renderDestination(selectedDestination)
+    }
+
+    private fun renderSolitairePage() {
+        pageHost.removeAllViews()
+        pageHost.addView(buildSolitairePage(), FrameLayout.LayoutParams(-1, -1))
+    }
+
+    /** 调起 TIM 内置的 TeamUp（QQ 群接龙）JumpAction：mqqapi://group/group_teamup?page_name=publish|list&group_code=… */
+    private fun openNativeTeamUp(codeRaw: String, page: String) {
+        val code = codeRaw.trim()
+        if (!Regex("^\\d{5,15}$").matches(code)) {
+            showSimpleDialog("群号无效", "请填写 TIM 群资料里的数字群号（5–15 位，不需要加群名或前缀）。\n\n群号会拼进 QQ/TIM 的原生跳转：mqqapi://group/group_teamup?page_name=$page&group_code=<群号>")
+            return
+        }
+        val url = "mqqapi://group/group_teamup?page_name=$page&group_code=$code"
+        try {
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                setPackage("com.tencent.tim")
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (t: Throwable) {
+            showSimpleDialog("无法调起原生群接龙", "跳转地址：$url\n${t.javaClass.simpleName}: ${t.message}\n\n请确认 TIM 已登录且未被冻结；若 TIM 内置 TeamUp 页面空白或闪退，说明该 TIM 版本裁剪了 TeamUp 资源，可使用文本接龙备用。")
+        }
+    }
+
+    private fun solitaireText(): String {
+        val title = (prefs.getString("solitaireTitle", "") ?: "").trim().ifEmpty { "群接龙" }
+        val items = (prefs.getString("solitaireItems", "") ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        return buildString {
+            append("#接龙\n").append(title).append("\n\n")
+            items.forEachIndexed { i, item -> append(i + 1).append(". ").append(item).append("\n") }
+            if (items.isEmpty()) append("（名单为空：请先填写参与成员 / 项目）\n")
+            append("\n回复本条消息，按顺序接上你的名字～")
+        }
+    }
+
+    private fun solitaireInput(hint: String, key: String, multiline: Boolean): EditText = EditText(this).apply {
+        setText(prefs.getString(key, "") ?: "")
+        this.hint = hint
+        textSize = 14f
+        setTextColor(textMain)
+        setHintTextColor(withAlpha(textSub, 0.72f))
+        isSingleLine = !multiline
+        if (multiline) { minLines = 5; gravity = Gravity.TOP or Gravity.START }
+        setPadding(dp(13), dp(11), dp(13), dp(11))
+        background = rounded(surfaceLow, dp(14), outline)
+        addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                prefs.edit().putString(key, s?.toString() ?: "").apply()
+                solitairePreview?.let { pv ->
+                    pv.text = solitaireText()
+                    pv.visibility = View.VISIBLE
+                }
+            }
+        })
+    }
+
+    private fun buildSolitairePage(): ScrollView {
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(this@MainActivity.background) }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(14), 0, dp(14))
+        }
+        header.addView(backButton { closeSolitaireTool() })
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(dp(12), 0, 0, 0)
+        }
+        titleCol.addView(TextView(this@MainActivity).apply {
+            text = "群接龙"
+            textSize = 22f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(textMain)
+        })
+        titleCol.addView(TextView(this@MainActivity).apply {
+            text = "文本接龙编排 · 复制或发送到 TIM 群"
+            textSize = 12f
+            setTextColor(textSub)
+            setPadding(0, dp(4), 0, 0)
+        })
+        header.addView(titleCol)
+        content.addView(header)
+
+        val notice = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surfaceLow, dp(20))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        notice.addView(TextView(this@MainActivity).apply {
+            text = "QQ 原生群接龙 = TeamUp"
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(textMain)
+        })
+        notice.addView(TextView(this@MainActivity).apply {
+            text = "QQ 中「群接龙」内部名为 TeamUp（com.tencent.mobileqq.troop.teamup，Kernel 接口 applyTeamUp / getTeamUpList / postTeamUp 等）。TIM 4.1.0 保留了 TeamUp 页面、Kernel 接口以及 mqqapi://group/group_teamup 的 JumpAction 解析器，但没有暴露入口。下面可直接调起 TIM 原生 TeamUp 发布页 / 本群接龙列表；若原生页在你的 TIM 版本上无法显示，再用下方文本接龙备用。"
+            textSize = 12.5f
+            setTextColor(textSub)
+            setLineSpacing(dpf(1.55f), 1f)
+            setPadding(0, dp(5), 0, 0)
+        })
+        addBlock(content, notice, 0)
+
+        content.addView(stageSectionLabel("原生群接龙（TeamUp）"))
+        val nativeCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surface, dp(20))
+            elevation = dpf(0.5f)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+        }
+        nativeCard.addView(TextView(this@MainActivity).apply {
+            text = "TIM 群号"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(textMain)
+            setPadding(0, 0, 0, dp(6))
+        })
+        val groupInput = EditText(this@MainActivity).apply {
+            setText(prefs.getString("solitaireGroupCode", "") ?: "")
+            hint = "例如：123456789（TIM 群资料里的群号）"
+            textSize = 15f
+            typeface = Typeface.MONOSPACE
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setTextColor(textMain)
+            setHintTextColor(withAlpha(textSub, 0.72f))
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = rounded(surfaceLow, dp(14), outline)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    prefs.edit().putString("solitaireGroupCode", s?.toString() ?: "").apply()
+                }
+            })
+        }
+        nativeCard.addView(groupInput)
+        val nativeActions = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        nativeActions.addView(settingsActionButton("发起群接龙（原生）", primary, onPrimary) {
+            openNativeTeamUp(groupInput.text.toString(), "publish")
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        nativeActions.addView(View(this@MainActivity).apply { layoutParams = LinearLayout.LayoutParams(dp(10), 1) })
+        nativeActions.addView(settingsActionButton("本群接龙列表", surfaceLow, textMain, outline) {
+            openNativeTeamUp(groupInput.text.toString(), "list")
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        nativeCard.addView(nativeActions)
+        nativeCard.addView(TextView(this@MainActivity).apply {
+            text = "调用 TIM 内置 JumpActivity：mqqapi://group/group_teamup?page_name=publish|list&group_code=<群号>（QQ 同款 TeamUp 实现）。请先确保 TIM 已登录、群号正确；若原生页面空白/闪退，说明该 TIM 版本的 TeamUp 资源被裁剪，请使用下方文本接龙。"
+            textSize = 11.5f
+            setTextColor(textSub)
+            setLineSpacing(dpf(1.5f), 1f)
+            setPadding(0, dp(10), 0, 0)
+        })
+        addBlock(content, nativeCard, 0)
+
+        content.addView(stageSectionLabel("文本接龙（备用）"))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surface, dp(20))
+            elevation = dpf(0.5f)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+        }
+        card.addView(TextView(this@MainActivity).apply {
+            text = "标题"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(textMain)
+            setPadding(0, 0, 0, dp(6))
+        })
+        val titleInput = solitaireInput("例如：周末聚餐报名接龙", "solitaireTitle", false)
+        card.addView(titleInput)
+        card.addView(TextView(this@MainActivity).apply {
+            text = "成员 / 项目（每行一条，可写名字或报名项目）"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(textMain)
+            setPadding(0, dp(12), 0, dp(6))
+        })
+        val itemsInput = solitaireInput("张三\n李四\n王五", "solitaireItems", true)
+        card.addView(itemsInput)
+        card.addView(View(this@MainActivity).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(14); bottomMargin = dp(12) }
+            setBackgroundColor(withAlpha(outline, 0.75f))
+        })
+        card.addView(TextView(this@MainActivity).apply {
+            text = "接龙预览"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(textMain)
+            setPadding(0, 0, 0, dp(6))
+        })
+        val preview = TextView(this@MainActivity).apply {
+            text = solitaireText()
+            textSize = 13.5f
+            setTextColor(textMain)
+            setLineSpacing(dpf(1.65f), 1f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(surfaceLow, dp(16), outline)
+            setTextIsSelectable(true)
+        }
+        solitairePreview = preview
+        card.addView(preview)
+        addBlock(content, card, 0)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actions.addView(settingsActionButton("复制接龙文本", primary, onPrimary) {
+            try {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("群接龙", solitaireText()))
+                showSimpleDialog("已复制接龙文本", "已复制到剪贴板。可到 TIM 群聊输入框长按粘贴发送；参与者按编号继续追加即可。")
+            } catch (t: Throwable) {
+                showSimpleDialog("复制失败", t.message ?: t.javaClass.simpleName)
+            }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        actions.addView(View(this@MainActivity).apply { layoutParams = LinearLayout.LayoutParams(dp(10), 1) })
+        actions.addView(settingsActionButton("发送到 TIM", surfaceLow, textMain, outline) {
+            val text = solitaireText()
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, text)
+                putExtra(android.content.Intent.EXTRA_SUBJECT, "群接龙")
+                setPackage("com.tencent.tim")
+            }
+            try {
+                startActivity(send)
+            } catch (_: Throwable) {
+                try {
+                    val plain = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "群接龙")
+                    }
+                    startActivity(android.content.Intent.createChooser(plain, "发送群接龙到 TIM"))
+                } catch (t: Throwable) {
+                    showSimpleDialog("无法调起分享", t.message ?: t.javaClass.simpleName)
+                }
+            }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addBlock(content, actions, 14)
+        addBlock(content, settingsActionButton("清空草稿", surface, warn, outline) {
+            prefs.edit().putString("solitaireTitle", "").putString("solitaireItems", "").apply()
+            renderSolitairePage()
+        }, 10)
+        addBlock(content, TextView(this@MainActivity).apply {
+            text = "说明：这是普通文本接龙，不依赖 QQ 群接龙卡片或服务器接口；发送后由群成员按编号回复追加。复制/发送内容只包含标题、编号名单和固定结尾语，不会读取或上传任何群成员信息。"
+            textSize = 11.5f
+            setTextColor(textSub)
+            setLineSpacing(dpf(1.5f), 1f)
+            setPadding(dp(4), dp(12), dp(4), dp(4))
+        }, 0)
+        return pageScroll(content)
     }
 
     // ==================== Stage 4：通用格式化 / 规则中心 / 运行诊断 ====================

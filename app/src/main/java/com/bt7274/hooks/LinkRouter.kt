@@ -59,6 +59,44 @@ object LinkRouter {
             val data = Uri.parse(url)
             val scheme = data.scheme?.lowercase() ?: return null
             if (scheme != "http" && scheme != "https") return null
+            // Stage 7：优先由模块 App 进程解析目标（该进程有 QUERY_ALL_PACKAGES，能看到酷安等仅声明 http 链接的 APP）。
+            // TIM 进程自身没有 QUERY_ALL_PACKAGES；对 com.coolapk.market 这类包，getApplicationInfo / resolveActivity /
+            // getLaunchIntentForPackage 在 TIM UID 下可能全部不可见，旧逻辑直接返回 null → 链接留在 TIM 内置浏览器。
+            val remote = try {
+                ctx.contentResolver.call(Uri.parse("content://com.bt7274.config"), "resolve", url, null)
+            } catch (_: Throwable) { null }
+            if (remote != null) {
+                val mode = remote.getString("mode") ?: "none"
+                val pkg = remote.getString("pkg") ?: ""
+                val component = remote.getString("component")
+                when (mode) {
+                    "none" -> return null
+                    "not_installed" -> {
+                        L.log("linkjump: configured package not installed (provider): $pkg (url=$url)")
+                        return null
+                    }
+                    "deep" -> if (component != null) {
+                        val cn = android.content.ComponentName.unflattenFromString(component)
+                        if (cn != null) {
+                            L.log("linkjump: $url -> $pkg (deep link via provider)")
+                            return Intent(Intent.ACTION_VIEW, data).setComponent(cn).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    }
+                    "main" -> if (component != null) {
+                        val cn = android.content.ComponentName.unflattenFromString(component)
+                        if (cn != null) {
+                            val action = remote.getString("action") ?: Intent.ACTION_MAIN
+                            L.log("linkjump: $url -> $pkg (launch app main via provider)")
+                            return Intent(action).setComponent(cn).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    }
+                    "no_entry" -> {
+                        L.log("linkjump: package visible but no launchable activity: $pkg (url=$url)")
+                        return null
+                    }
+                }
+            }
+            // 兜底：Provider 不可用（例如模块 App 被 force-stop）时沿用本地解析
             val pkg = packageFor(url) ?: return null
             if (!isInstalled(ctx, pkg)) {
                 L.log("linkjump: configured package not installed: $pkg (url=$url)")

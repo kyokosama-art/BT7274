@@ -12,8 +12,8 @@ android {
         applicationId = "com.bt7274"
         minSdk = 26
         targetSdk = 34
-        versionCode = 34
-        versionName = "5.0.0"
+        versionCode = 36
+        versionName = "5.1.1"
     }
 
     buildTypes {

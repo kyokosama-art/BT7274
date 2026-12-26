@@ -2,10 +2,14 @@ package com.bt7274
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import com.bt7274.diagnostics.DiagnosticsStore
+import com.bt7274.rules.RuleEngine
 
 /**
  * 只读配置 Provider（authority: com.bt7274.config）。
@@ -37,6 +41,48 @@ class ConfigProvider : ContentProvider() {
                 // TIM 进程遥测：心跳 / Hook 状态 / 初始化事件。写入仅本 App 可读的私有诊断存储。
                 if (arg != null) DiagnosticsStore.record(ctx, arg)
                 out.putBoolean("ok", true)
+            }
+            "resolve" -> {
+                // Stage 7：由模块 App 进程（拥有 QUERY_ALL_PACKAGES）解析链接目标。
+                // TIM 进程没有 QUERY_ALL_PACKAGES，PackageManager 看不到仅注册 http 链接但无 launcher 可见性的第三方 APP
+                // （例如酷安 com.coolapk.market），导致旧逻辑 isInstalled/resolveActivity 返回空、无法跳转。
+                val url = arg ?: ""
+                val match = RuleEngine.match(
+                    url,
+                    p.getString("linkPkgBili", "") ?: "",
+                    p.getString("linkPkgXhs", "") ?: "",
+                    p.getString("linkOpenRules", "") ?: ""
+                )
+                if (match == null) {
+                    out.putString("mode", "none")
+                } else {
+                    val pkg = match.packageName
+                    out.putString("pkg", pkg)
+                    out.putString("source", match.sourceLabel)
+                    val pm = ctx.packageManager
+                    val installed = runCatching { pm.getApplicationInfo(pkg, 0); true }.getOrDefault(false)
+                    if (!installed) {
+                        out.putString("mode", "not_installed")
+                    } else {
+                        val probe = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg).addCategory(Intent.CATEGORY_BROWSABLE)
+                        val resolved = runCatching { pm.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY) }.getOrNull()
+                        val ai = resolved?.activityInfo
+                        if (ai != null) {
+                            out.putString("mode", "deep")
+                            out.putString("component", ComponentName(ai.packageName, ai.name).flattenToString())
+                        } else {
+                            val launch = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
+                            if (launch != null && launch.component != null) {
+                                out.putString("mode", "main")
+                                out.putString("component", launch.component!!.flattenToString())
+                                out.putString("action", launch.action ?: Intent.ACTION_MAIN)
+                                out.putInt("flags", launch.flags)
+                            } else {
+                                out.putString("mode", "no_entry")
+                            }
+                        }
+                    }
+                }
             }
         }
         return out
