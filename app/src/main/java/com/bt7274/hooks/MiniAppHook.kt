@@ -87,6 +87,10 @@ object MiniAppHook {
                     val te = XposedHelpers.newInstance(textCls)
                     XposedHelpers.setObjectField(te, "content", text)
                     val me = XposedHelpers.newInstance(elementCls)
+                    // 关键：与 QAux MsgBuilder.nt_build_text 一致，文本元素 elementType 必须为 1。
+                    // v2.9 及之前漏设（默认 0），首屏按 textElement 显示文本，二次刷新时
+                    // AIOUnsuportContentComponent 按 elementType 判型找不到类型 → “该消息类型暂不支持查看”。
+                    runCatching { XposedHelpers.setIntField(me, "elementType", 1) }
                     XposedHelpers.setObjectField(me, "textElement", te)
 
                     @Suppress("UNCHECKED_CAST")

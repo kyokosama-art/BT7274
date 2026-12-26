@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v2.9-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v3.0-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -36,12 +36,13 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * **年度报告 / H5 UA 解禁**：去掉 WebView UA 中的 `MIT/4.1.0 MIT/AND_4.1.0` 标记，`ti.qq.com/qq-act/year2026/` 等被 TIM 标记拦住的页面正常加载。
 
 * 🛡️ **消息防撤回**
-  * **保留被撤回的原始消息**：按 `MsgRecord.elements` 的元素类型序列比较并回填（文字撤回是 1 个 `TextElement` → 1 个 `RevokeElement`，条数不变，所以不能只看条数）。
+* **推送层直接拦截（v3.0）**：在 `IQQNTWrapperSession$CppProxy.onMsfPush(cmd, pb, extra)` before 解析 `MsgPush` protobuf，识别 C2C 撤回（`type=528, sub_type=138`）与群撤回（`type=732, sub_type=17`），命中就丢弃这条推送，让 native 内核根本收不到撤回指令，原消息保留。
+* **兜底恢复**：按 `MsgRecord.elements` 的元素类型序列比较并回填（文字撤回是 1 个 `TextElement` → 1 个 `RevokeElement`，条数不变，所以不能只看条数）。
   * **经典层直接阻断**：移植 QAuxiliary `RevokeMsgHook` 的做法，在 `QQMessageFacade` 的撤回处理器前 `setResult(null)` 并清空列表。
   * **克制的灰条提示**：文案显示为“对方尝试撤回此消息”。
 
 * 🧩 **小程序增强**
-  * **分享卡变文本链接**：收到的小程序分享卡（`com.tencent.miniapp*`）若不是游戏小程序且带 http(s) 链接，会替换成“标题 + 链接”的普通文本消息，不再是 Ark 小程序卡片。
+* **分享卡变文本链接**：收到的小程序分享卡（`com.tencent.miniapp*`）若不是游戏小程序且带 http(s) 链接，会替换成“标题 + 链接”的普通文本消息，不再是 Ark 小程序卡片。构造文本 `MsgElement` 时设置 `elementType=1`，避免 TIM 二次刷新时落入“该消息类型暂不支持查看”。
   * **点击直接走系统浏览器**：拦截小程序卡片点击，从 `meta.detail_1.qqdocurl / url` 或 `meta.miniapp.jumpUrl` 取 http(s) 链接交给系统浏览器；游戏小程序与只有 `mqqapi://` 的卡片保持原样。
   * **发送侧分享转链接**：分享跳转时把 `mqqapi://share/to_fri` 的 Base64 标题 / 描述 / 链接改写成普通文本分享。
 
@@ -130,7 +131,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
-最新版本 **v2.9**（`versionCode 20`）：`BT7274-v2.9.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
+最新版本 **v3.0**（`versionCode 21`）：`BT7274-v3.0.apk`。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
 
 ## 🚀 使用方法
 
@@ -141,7 +142,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 步骤：
 
-1. 安装 `BT7274-v2.9.apk`（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
+1. 安装 `BT7274-v3.0.apk`（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
 2. 打开 LSPosed 管理器 → 模块 → 启用 **BT7274**；作用域**只勾选** `com.tencent.tim`。
 3. 强制停止 TIM 后重新打开（身份配置与大部分 Hook 只在 TIM 启动时装配）。
 4. 打开设置面板有两种方式：

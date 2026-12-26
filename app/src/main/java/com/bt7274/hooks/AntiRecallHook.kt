@@ -22,11 +22,22 @@ import de.robv.android.xposed.XposedHelpers
  *      并识别"撤回态"元素（类名含 Revoke/GrayTip）。
  *   2. install() 之前被 Application.onCreate 与直接调用各装一次，所有 Hook 重复。加 installed 幂等保护。
  *   3. 灰条字符串改写收窄到"短、含撤回、含消息/一条"的资源串，避免影响无关文案。
+ *
+ * v3.0（v2.9 实测防撤回无效后重写）：TIM 的撤回由 native 内核直接处理，等 Java
+ *   onMsgRecall / getElements 再恢复已经太晚（日志里没有任何 recall: 触发）。
+ *   改为在 MSF → native 的入口 IQQNTWrapperSession$CppProxy.onMsfPush(cmd, pb, extra) before：
+ *     cmd == "trpc.msg.olpush.OlPushService.MsgPush" 时用最小 protobuf wire 解析
+ *       MsgPush.message(1).content_head(2) → 读 type(1) / sub_type(2)
+ *       群撤回 type=732, sub_type=17；C2C 撤回 type=528, sub_type=138
+ *     命中就 setResult(null) 丢掉这条推送：native_onMsfPush 不执行，原消息不被删，
+ *     也不需要事后伪造灰条/本地消息。旧快照/文案改写保留作兜底。
  */
 object AntiRecallHook {
 
     private const val MSG_RECORD = "com.tencent.qqnt.kernel.nativeinterface.MsgRecord"
+    private const val CPP_PROXY = "com.tencent.qqnt.kernel.nativeinterface.IQQNTWrapperSession\$CppProxy"
     private const val MAX_CACHE = 800
+    private val recallDrops = java.util.concurrent.atomic.AtomicInteger(0)
 
     @Volatile private var installed = false
 
@@ -53,6 +64,131 @@ object AntiRecallHook {
         if (Config.recallTipRewrite) installTipRewrite(cl)
         installClassicRevoke(cl)
         installListener(cl)
+        installMsfRecallBlock(cl)
+    }
+
+    // ---------------- v3.0 MSF 撤回推送拦截 ----------------
+
+    /** 读取 varint，返回 (值, 新下标)；失败返回 null。 */
+    private fun readVarint(data: ByteArray, start: Int, end: Int = data.size): Pair<Long, Int>? {
+        var result = 0L
+        var shift = 0
+        var i = start
+        while (i < end && shift < 64) {
+            val b = data[i].toInt() and 0xFF
+            result = result or ((b and 0x7F).toLong() shl shift)
+            i++
+            if ((b and 0x80) == 0) return result to i
+            shift += 7
+        }
+        return null
+    }
+
+    /** 从 protobuf message bytes 中取第一个指定 field number 的 length-delimited 值。 */
+    private fun protoBytesField(data: ByteArray, target: Int): ByteArray? {
+        var i = 0
+        try {
+            while (i < data.size) {
+                val (tag, i1) = readVarint(data, i) ?: return null
+                i = i1
+                val field = (tag ushr 3).toInt()
+                val wire = (tag and 7L).toInt()
+                when (wire) {
+                    0 -> { // varint
+                        val (_, ni) = readVarint(data, i) ?: return null
+                        i = ni
+                    }
+                    1 -> i += 8
+                    2 -> { // length-delimited
+                        val (len, ni) = readVarint(data, i) ?: return null
+                        val n = len.toInt()
+                        if (n < 0 || ni + n > data.size) return null
+                        if (field == target) return data.copyOfRange(ni, ni + n)
+                        i = ni + n
+                    }
+                    5 -> i += 4
+                    else -> return null
+                }
+            }
+        } catch (_: Throwable) {
+            return null
+        }
+        return null
+    }
+
+    private fun protoVarintField(data: ByteArray, target: Int): Long? {
+        var i = 0
+        try {
+            while (i < data.size) {
+                val (tag, i1) = readVarint(data, i) ?: return null
+                i = i1
+                val field = (tag ushr 3).toInt()
+                val wire = (tag and 7L).toInt()
+                when (wire) {
+                    0 -> {
+                        val (v, ni) = readVarint(data, i) ?: return null
+                        if (field == target) return v
+                        i = ni
+                    }
+                    1 -> i += 8
+                    2 -> {
+                        val (len, ni) = readVarint(data, i) ?: return null
+                        i = ni + len.toInt()
+                    }
+                    5 -> i += 4
+                    else -> return null
+                }
+            }
+        } catch (_: Throwable) {
+            return null
+        }
+        return null
+    }
+
+    /**
+     * MsgPush { Message message = 1; }
+     * Message { RoutingHead routing_head=1; ContentHead content_head=2; MessageBody body=3; }
+     * ContentHead { uint32 type=1; optional uint32 sub_type=2; ... }
+     */
+    private fun parseRecallType(pb: ByteArray): Int {
+        val message = protoBytesField(pb, 1) ?: return 0
+        val head = protoBytesField(message, 2) ?: return 0
+        val type = (protoVarintField(head, 1) ?: return 0).toInt()
+        val subType = (protoVarintField(head, 2) ?: 0L).toInt()
+        return when {
+            type == 732 && subType == 17 -> 2   // group recall
+            type == 528 && subType == 138 -> 1  // c2c recall
+            else -> 0
+        }
+    }
+
+    private fun installMsfRecallBlock(cl: ClassLoader) = L.safe("recall:msf") {
+        val proxy = XposedHelpers.findClass(CPP_PROXY, cl)
+        val m = proxy.declaredMethods.firstOrNull {
+            it.name == "onMsfPush" && it.parameterTypes.size == 3 &&
+                    it.parameterTypes[0] == String::class.java && it.parameterTypes[1] == ByteArray::class.java
+        } ?: run {
+            L.log("recall: MISS onMsfPush")
+            return@safe
+        }
+        XposedBridge.hookMethod(m, object : XC_MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) {
+                try {
+                    val cmd = p.args.getOrNull(0) as? String ?: return
+                    if (cmd != "trpc.msg.olpush.OlPushService.MsgPush") return
+                    val pb = p.args.getOrNull(1) as? ByteArray ?: return
+                    val kind = parseRecallType(pb)
+                    if (kind != 0) {
+                        p.result = null
+                        val n = recallDrops.incrementAndGet()
+                        L.log("recall: BLOCKED ${if (kind == 2) "group" else "c2c"} recall MsgPush #$n（native 未收到）")
+                    }
+                } catch (t: Throwable) {
+                    L.dbg("recall: msf parse error $t")
+                }
+            }
+        })
+        L.log("recall: onMsfPush 撤回推送拦截已挂（v3.0）")
     }
 
     private fun typeNames(list: List<*>): List<String> =
