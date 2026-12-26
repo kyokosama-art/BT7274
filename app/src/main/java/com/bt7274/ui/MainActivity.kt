@@ -67,6 +67,8 @@ class MainActivity : Activity() {
     private var featureCategory: String = "all"
     private var detailModuleId: String? = null
     private var logFilter: String = "all"
+    private var diagSearch: String = ""
+    private var diagEventContainer: LinearLayout? = null
     private var diagnosisChecks: List<DiagCheck>? = null
     private var ruleTestUrl: String = ""
     private var ruleTestMatch: RuleEngine.Match? = null
@@ -139,6 +141,9 @@ class MainActivity : Activity() {
 
     private data class DiagCheck(val title: String, val detail: String, val status: String)
 
+    /** 规则中心展示项：停用规则以 "# " 前缀保存在原 linkOpenRules 文本中（RuleEngine 忽略 # 行，旧格式完全兼容）。 */
+    private data class UiCustomRule(val active: Boolean, val lineIndex: Int, val domain: String, val packageName: String, val rawLine: String)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Config.edit(this)
         val colorMode = prefs.getString("colorMode", "system") ?: "system"
@@ -162,6 +167,8 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(this@MainActivity.background)
+            // 显式消费系统窗口 insets（状态栏 / 刘海 / 手势导航 / 三键导航）；滚动区统一留 36dp 底部安全间距
+            fitsSystemWindows = true
         }
         appBar = buildTopBar()
         root.addView(appBar)
@@ -212,19 +219,20 @@ class MainActivity : Activity() {
         isFillViewport = true
         clipToPadding = false
         setBackgroundColor(this@MainActivity.background)
-        content.setPadding(dp(18), dp(8), dp(18), dp(28))
+        content.setPadding(dp(18), dp(4), dp(18), dp(36))
         addView(content)
     }
 
     private fun pageTitle(title: String, subtitle: String? = null): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(2), dp(12), dp(2), dp(18))
+        setPadding(dp(UiTokens.Spacing.xxs), dp(UiTokens.Spacing.xs), dp(UiTokens.Spacing.xxs), dp(UiTokens.Spacing.md))
         addView(TextView(this@MainActivity).apply {
-            text = title; textSize = 25f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            text = title; textSize = 23f; typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(textMain)
+            includeFontPadding = false
         })
         if (subtitle != null) addView(TextView(this@MainActivity).apply {
-            text = subtitle; textSize = 13f; setTextColor(textSub); setPadding(0, dp(4), 0, 0)
+            text = subtitle; textSize = UiTokens.TypeScale.bodySmall; setTextColor(textSub); setPadding(0, dp(UiTokens.Spacing.xs), 0, 0)
         })
     }
 
@@ -366,9 +374,9 @@ class MainActivity : Activity() {
     private fun buildBottomNavigation(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        setPadding(dp(6), dp(6), dp(6), dp(6))
-        background = rounded(surface, dp(26), if (dark) outline else 0)
-        elevation = dpf(6f)
+        setPadding(dp(5), dp(5), dp(5), dp(5))
+        background = rounded(withAlpha(surface, 0.94f), dp(UiTokens.Radius.prominent), withAlpha(outline, 0.55f))
+        elevation = dpf(UiTokens.Elevation.raised)
         val labels = listOf("首页", "功能", "规则", "日志", "设置")
         val icons = listOf("ic_home", "ic_apps", "ic_link", "ic_bug", "ic_settings")
         labels.forEachIndexed { index, label ->
@@ -377,19 +385,19 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(4), dp(6), dp(4), dp(6))
-                addView(iconImage(icons[index], dp(21), if (index == selectedDestination) primary else textSub))
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+                addView(iconImage(icons[index], dp(UiTokens.Size.icon), if (index == selectedDestination) primary else textSub))
                 addView(TextView(this@MainActivity).apply {
                     text = label
-                    textSize = 10.5f
+                    textSize = 11f
                     gravity = Gravity.CENTER
                     typeface = Typeface.create("sans-serif-medium", if (index == selectedDestination) Typeface.BOLD else Typeface.NORMAL)
                     setTextColor(if (index == selectedDestination) primary else textSub)
-                    setPadding(0, dp(3), 0, 0)
+                    setPadding(0, dp(2), 0, 0)
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 })
                 setOnClickListener { if (selectedDestination != index || detailModuleId != null) renderDestination(index) }
-            }, LinearLayout.LayoutParams(0, dp(54), 1f))
+            }, LinearLayout.LayoutParams(0, dp(50), 1f))
         }
     }
 
@@ -402,7 +410,7 @@ class MainActivity : Activity() {
             icon?.setColorFilter(if (selected) primary else textSub)
             label?.setTextColor(if (selected) primary else textSub)
             label?.typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
-            item.background = if (selected) rounded(primaryContainer, dp(18)) else null
+            item.background = if (selected) rounded(withAlpha(primaryContainer, 0.92f), dp(16)) else null
         }
     }
 
@@ -410,7 +418,7 @@ class MainActivity : Activity() {
 
     private fun buildHomePage(): ScrollView {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(this@MainActivity.background) }
-        content.addView(pageTitle("控制中心", "BETTER TIM · CONTROL CENTER"))
+        content.addView(pageTitle("控制中心", "TIM 识别 · Hook 运行状态 · 常用功能"))
         addBlock(content, buildHomeTargetCard(), 0)
         addBlock(content, buildHomeMetrics(), 12)
         val pending = pendingToggleDiffs()
@@ -426,10 +434,11 @@ class MainActivity : Activity() {
     }
 
     private fun buildHomeTargetCard(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         background = rounded(surface, dp(20))
-        elevation = dpf(0.6f)
-        setPadding(dp(18), dp(16), dp(18), dp(18))
+        elevation = dpf(0.3f)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
         val info = readTimInfo()
         val matches = info.installed && (
             info.versionCode == FeatureRegistry.EXPECTED_TIM_VERSION_CODE ||
@@ -446,38 +455,40 @@ class MainActivity : Activity() {
         } else {
             pillText = "● 版本不匹配"; pillBg = warnContainer; pillFg = onWarnContainer
         }
-        addView(pillTag(pillText, pillBg, pillFg))
-        addView(TextView(this@MainActivity).apply {
-            text = "TARGET APPLICATION"
-            textSize = 10.5f
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = 0.09f
-            setTextColor(textSub)
-            setPadding(dp(2), dp(16), 0, dp(2))
-        })
-        addView(TextView(this@MainActivity).apply {
+        val col = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        col.addView(TextView(this@MainActivity).apply {
             text = "TIM"
-            textSize = 30f
+            textSize = 22f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(textMain)
             includeFontPadding = false
         })
-        addView(TextView(this@MainActivity).apply {
+        col.addView(TextView(this@MainActivity).apply {
             text = if (info.installed) "${info.versionName ?: "未知版本"} (${info.versionCode ?: "?"}) · ${FeatureRegistry.TARGET_PACKAGE}" else "预期 ${FeatureRegistry.EXPECTED_TIM_VERSION} · ${FeatureRegistry.TARGET_PACKAGE}"
-            textSize = 12.5f
+            textSize = 11.5f
             typeface = Typeface.MONOSPACE
             setTextColor(if (!info.installed) errorColor else textSub)
-            setPadding(dp(1), dp(7), 0, 0)
+            setPadding(0, dp(4), 0, 0)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         })
         if (info.installed && !matches) {
-            addView(TextView(this@MainActivity).apply {
-                text = "已安装版本与预期 ${FeatureRegistry.EXPECTED_TIM_VERSION} 不一致，部分 Hook 可能 MISS。"
+            col.addView(TextView(this@MainActivity).apply {
+                text = "预期 ${FeatureRegistry.EXPECTED_TIM_VERSION}，版本不一致时部分 Hook 可能 MISS"
                 textSize = 11.5f
                 setTextColor(warn)
                 setLineSpacing(dpf(1.5f), 1f)
-                setPadding(dp(1), dp(8), 0, 0)
+                setPadding(0, dp(5), 0, 0)
             })
         }
+        addView(col)
+        addView(pillTag(pillText, pillBg, pillFg).apply {
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) }
+        })
     }
 
     private fun buildHomeMetrics(): View = LinearLayout(this).apply {
@@ -515,20 +526,27 @@ class MainActivity : Activity() {
         row.addView(View(this@MainActivity).apply { layoutParams = LinearLayout.LayoutParams(dp(8), 1) })
         row.addView(metricCard(stateValue, "Hook 运行状态", stateColor, 21f), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(row)
-        addView(TextView(this@MainActivity).apply {
-            text = "当前偏好已启用 $enabled / ${FeatureRegistry.toggles.size} 项 · 配置状态不代表 Hook 已成功加载"
-            textSize = 11.5f
-            setTextColor(textSub)
-            setLineSpacing(dpf(1.5f), 1f)
-            setPadding(dp(4), dp(10), dp(4), 0)
-        })
-        addView(TextView(this@MainActivity).apply {
-            text = stateDetail
-            textSize = 11.5f
-            setTextColor(if (stateValue == "有异常") errorColor else textSub)
-            setLineSpacing(dpf(1.5f), 1f)
-            setPadding(dp(4), dp(4), dp(4), 0)
-        })
+        fun statusLine(label: String, body: String, bodyColor: Int): View = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(8), dp(4), 0)
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 11f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(primary)
+                setPadding(0, 0, dp(8), 0)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = body
+                textSize = 11.5f
+                setTextColor(bodyColor)
+                setLineSpacing(dpf(1.5f), 1f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+        }
+        addView(statusLine("配置", "已启用 $enabled / ${FeatureRegistry.toggles.size} 项 · 仅本地偏好，不代表 Hook 已加载", textSub))
+        addView(statusLine("运行", stateDetail, if (stateValue == "有异常") errorColor else if (stateValue == "待检查") warn else textSub))
     }
 
     private fun buildHomeOverview(): View = LinearLayout(this).apply {
@@ -550,8 +568,8 @@ class MainActivity : Activity() {
     private fun metricCard(value: String, label: String, valueColor: Int = textMain, valueSize: Float = 24f): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = rounded(surface, dp(18))
-        elevation = dpf(0.4f)
-        setPadding(dp(13), dp(12), dp(12), dp(12))
+        elevation = dpf(0.3f)
+        setPadding(dp(13), dp(11), dp(12), dp(11))
         addView(TextView(this@MainActivity).apply {
             text = value
             textSize = valueSize
@@ -563,7 +581,7 @@ class MainActivity : Activity() {
             text = label
             textSize = 11f
             setTextColor(textSub)
-            setPadding(0, dp(5), 0, 0)
+            setPadding(0, dp(4), 0, 0)
             maxLines = 1
         })
     }
@@ -584,13 +602,16 @@ class MainActivity : Activity() {
             textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(textMain)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         })
         texts.addView(TextView(this@MainActivity).apply {
             text = module.summary
             textSize = 12f
             setTextColor(textSub)
-            maxLines = 1
+            maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(dpf(1.35f), 1f)
             setPadding(0, dp(3), 0, 0)
         })
         addView(texts)
@@ -600,6 +621,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(stateColor(state))
             setPadding(dp(4), 0, dp(2), 0)
+            maxLines = 1
         })
         addView(iconImage("ic_chevron_right", dp(18), textSub))
         setOnClickListener { showModuleDetail(module.id) }
@@ -808,13 +830,13 @@ class MainActivity : Activity() {
         addView(row)
     }
 
-    private fun featureCategoryHeader(category: FeatureRegistry.Category, count: Int): View = LinearLayout(this).apply {
+    private fun featureCategoryHeader(category: FeatureRegistry.Category, count: Int, enabledCount: Int): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(4), dp(18), dp(4), dp(8))
         addView(iconTile(category.icon, dp(25), dp(8), primaryContainer, onPrimaryContainer, dp(5)))
         addView(TextView(this@MainActivity).apply {
-            text = "${category.title} · $count"
+            text = "${category.title} · $count 个模块（$enabledCount 个已启用）"
             textSize = 13.5f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(textSub)
@@ -842,7 +864,8 @@ class MainActivity : Activity() {
         for (cat in FeatureRegistry.categories) {
             val mods = results.filter { it.categoryId == cat.id }
             if (mods.isEmpty()) continue
-            featureListContainer.addView(featureCategoryHeader(cat, mods.size))
+            val enabledCount = mods.count { FeatureRegistry.moduleState(prefs, it) != FeatureRegistry.ModuleState.DISABLED }
+            featureListContainer.addView(featureCategoryHeader(cat, mods.size, enabledCount))
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 background = rounded(surface, dp(20))
@@ -891,6 +914,7 @@ class MainActivity : Activity() {
     private fun buildModuleRow(module: FeatureRegistry.ModuleSpec): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(UiTokens.Size.touchTarget)
         setPadding(0, dp(12), 0, dp(12))
         val state = FeatureRegistry.moduleState(prefs, module)
         val risk = moduleRiskLevel(module)
@@ -907,13 +931,22 @@ class MainActivity : Activity() {
         }
         titleRow.addView(TextView(this@MainActivity).apply {
             text = module.title
-            textSize = 15.5f
+            textSize = 15f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(textMain)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         if (risk != FeatureRegistry.Risk.LOW) {
-            titleRow.addView(iconImage(if (risk == FeatureRegistry.Risk.HIGH) "ic_error" else "ic_warning", dp(15), if (risk == FeatureRegistry.Risk.HIGH) errorColor else warn).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginStart = dp(6) }
+            titleRow.addView(TextView(this@MainActivity).apply {
+                text = if (risk == FeatureRegistry.Risk.HIGH) "高风险" else "中风险"
+                textSize = 10.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(if (risk == FeatureRegistry.Risk.HIGH) onErrorContainer else onWarnContainer)
+                setPadding(dp(6), dp(1), dp(6), dp(1))
+                background = rounded(if (risk == FeatureRegistry.Risk.HIGH) errorContainer else warnContainer, dp(999))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) }
             })
         }
         texts.addView(titleRow)
@@ -1046,6 +1079,13 @@ class MainActivity : Activity() {
             setLineSpacing(dpf(2f), 1f)
             setPadding(0, dp(7), 0, 0)
         })
+        summaryCard.addView(TextView(this@MainActivity).apply {
+            text = "配置状态只代表本地保存的开关；Hook 是否加载、是否 MISS/异常，以下方「运行状态」中 TIM 进程的真实上报为准。"
+            textSize = 11.5f
+            setTextColor(textSub)
+            setLineSpacing(dpf(1.5f), 1f)
+            setPadding(0, dp(8), 0, 0)
+        })
         addBlock(content, summaryCard, 0)
 
         if (module.toggleKeys.isNotEmpty()) {
@@ -1080,7 +1120,7 @@ class MainActivity : Activity() {
         addBlock(content, buildApplyModeCard(module), 0)
 
         content.addView(stageSectionLabel("运行状态"))
-        addBlock(content, buildRuntimeStatusCard(), 0)
+        addBlock(content, buildRuntimeStatusCard(module), 0)
         return pageScroll(content)
     }
 
@@ -1109,10 +1149,19 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(titleColor)
             setLineSpacing(dpf(1.2f), 1f)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        if (t.warning) {
-            titleRow.addView(iconImage(if (t.risk == FeatureRegistry.Risk.HIGH) "ic_error" else "ic_warning", dp(15), if (t.risk == FeatureRegistry.Risk.HIGH) errorColor else warn).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginStart = dp(6) }
+        if (t.risk != FeatureRegistry.Risk.LOW) {
+            titleRow.addView(TextView(this@MainActivity).apply {
+                text = if (t.risk == FeatureRegistry.Risk.HIGH) "高风险" else "中风险"
+                textSize = 10.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(if (t.risk == FeatureRegistry.Risk.HIGH) onErrorContainer else onWarnContainer)
+                setPadding(dp(6), dp(1), dp(6), dp(1))
+                background = rounded(if (t.risk == FeatureRegistry.Risk.HIGH) errorContainer else warnContainer, dp(999))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) }
             })
         }
         texts.addView(titleRow)
@@ -1123,12 +1172,19 @@ class MainActivity : Activity() {
             setLineSpacing(dpf(1.4f), 1f)
             setPadding(0, dp(3), 0, 0)
         })
-        if (t.warning) {
+        val currentValue = prefs.getBoolean(t.key, t.defaultOn)
+        texts.addView(TextView(this@MainActivity).apply {
+            text = "${t.key} · 当前 ${if (currentValue) "开" else "关"} · 默认 ${if (t.defaultOn) "开" else "关"}"
+            textSize = 10.5f
+            typeface = Typeface.MONOSPACE
+            setTextColor(textSub)
+            setPadding(0, dp(4), 0, 0)
+        })
+        if (t.warning || t.risk != FeatureRegistry.Risk.LOW) {
             texts.addView(TextView(this@MainActivity).apply {
-                text = if (t.risk == FeatureRegistry.Risk.HIGH) "HIGH RISK · 开启前需二次确认" else "MEDIUM RISK · 有副作用，开启前需确认"
-                textSize = 10.5f
+                text = if (t.risk == FeatureRegistry.Risk.HIGH) "高风险 · 开启前须二次确认；请先阅读上方「风险与兼容性」" else "中风险 · 有副作用，开启前需二次确认"
+                textSize = 11f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                letterSpacing = 0.03f
                 setTextColor(titleColor)
                 setPadding(0, dp(4), 0, 0)
             })
@@ -1143,7 +1199,7 @@ class MainActivity : Activity() {
             })
         }
         addView(texts)
-        val sw = stageSwitch(prefs.getBoolean(t.key, t.defaultOn), parentBlock == null) { checked ->
+        val sw = stageSwitch(currentValue, parentBlock == null) { checked ->
             onToggleRequested(module, t, checked)
         }
         sw.tag = t.key
@@ -1318,26 +1374,55 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun buildRuntimeStatusCard(): View = LinearLayout(this).apply {
+    private fun buildRuntimeStatusCard(module: FeatureRegistry.ModuleSpec): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = rounded(surfaceLow, dp(20))
         setPadding(dp(16), dp(15), dp(16), dp(12))
+        val snapshot = DiagnosticsStore.snapshot(this@MainActivity)
+        val health = moduleHealth(snapshot, module)
         val head = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        head.addView(iconImage("ic_info", dp(19), warn))
+        head.addView(iconImage(
+            when (health.label) {
+                "正常" -> "ic_check_circle"
+                "异常", "MISS" -> "ic_error"
+                else -> "ic_info"
+            },
+            dp(19), health.color
+        ))
         head.addView(TextView(this@MainActivity).apply {
-            text = "待检查"
+            text = "运行状态：${health.label}（来自 TIM 进程真实上报）"
             textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setTextColor(warn)
+            setTextColor(health.color)
             setPadding(dp(8), 0, 0, 0)
         })
         addView(head)
         addView(TextView(this@MainActivity).apply {
-            text = "当前版本尚未接入 Hook 运行遥测，无法确认本模块是否成功加载；这里不以开关状态推断健康度。"
+            text = health.detail
             textSize = 12.5f
+            setTextColor(if (health.label == "异常" || health.label == "MISS") errorColor else textMain)
+            setLineSpacing(dpf(1.5f), 1f)
+            setPadding(0, dp(5), 0, 0)
+        })
+        val applied = snapshot.applied
+        val runtimeLine = if (module.ruleDriven) {
+            "规则驱动：链接规则在点击时实时读取，不参与布尔开关快照与待重启比较。"
+        } else if (applied == null) {
+            "尚未收到 TIM 已加载配置快照（appliedSnapshot）；重启 TIM 后才有真实运行态。"
+        } else {
+            val on = module.toggleKeys.any { k ->
+                val t = FeatureRegistry.toggle(k)
+                val enabled = applied.toggles[k] ?: t?.defaultOn ?: false
+                enabled && (t?.dependsOn ?: emptyList()).all { p -> applied.toggles[p] ?: FeatureRegistry.toggle(p)?.defaultOn ?: false }
+            }
+            "TIM 已加载快照：${formatDateTime(applied.ts)} · ${applied.proc.ifBlank { "未知进程" }} · 模块 ${applied.moduleVersion}；本模块配置为${if (on) "开启" else "关闭"}。"
+        }
+        addView(TextView(this@MainActivity).apply {
+            text = runtimeLine
+            textSize = 11.5f
             setTextColor(textSub)
             setLineSpacing(dpf(1.5f), 1f)
             setPadding(0, dp(5), 0, 0)
@@ -1386,7 +1471,7 @@ class MainActivity : Activity() {
             setTextColor(textMain)
         })
         addView(TextView(this@MainActivity).apply {
-            text = "Miuix：HyperOS 式清爽留白与中性表面；Material：Material 3 Expressive，更强的 Monet tonal 表面与色彩层次。切换后立即重新加载面板。"
+            text = "Miuix：HyperOS 式柔和留白与中性表面（默认推荐）。Material：Expressive tonal 表面，仅外观变体，不改变功能结构与交互。"
             textSize = 12f
             setTextColor(textSub)
             setLineSpacing(dpf(1.5f), 1f)
@@ -1396,9 +1481,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        row.addView(styleOption("Miuix", "柔和留白 · 系统设置观感", true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(styleOption("Miuix", "默认推荐 · 柔和留白", true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(View(this@MainActivity).apply { layoutParams = LinearLayout.LayoutParams(dp(8), 1) })
-        row.addView(styleOption("Material", "Expressive 取色 · 更强 tonal 表面", false), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(styleOption("Material", "Expressive 取色 · 仅外观变体", false), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         addView(row)
     }
 
@@ -1469,8 +1554,8 @@ class MainActivity : Activity() {
             setTextColor(textMain)
         })
         monetCol.addView(TextView(this@MainActivity).apply {
-            text = if (Build.VERSION.SDK_INT >= 31) "开启时跟随壁纸主色（Android 12+ 系统动态色）；关闭后使用下方主色调固定配色。"
-            else "Android 8–11 不支持系统动态色，始终使用下方主色调；升级 Android 12+ 后此开关生效。"
+            text = if (Build.VERSION.SDK_INT >= 31) "开启时跟随壁纸主色（Android 12+ 系统动态色）；关闭后启用下方主色调。"
+            else "Android 8–11 不支持系统动态色：始终使用下方主色调。"
             textSize = 12f
             setTextColor(textSub)
             setLineSpacing(dpf(1.45f), 1f)
@@ -1488,13 +1573,15 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) }
             setBackgroundColor(withAlpha(outline, 0.75f))
         })
-        val effectiveColor = if (monet && Build.VERSION.SDK_INT >= 31) "跟随壁纸（Monet）" else ThemeManager.accentName(seed)
-        val previewColor = if (monet && Build.VERSION.SDK_INT >= 31) primary else (if (seed == 0) ThemeManager.BRAND_SEED else seed)
+        val dynamicAccent = monet && Build.VERSION.SDK_INT >= 31
+        val effectiveColor = if (dynamicAccent) "跟随壁纸（Monet）" else ThemeManager.accentName(seed)
+        val previewColor = if (dynamicAccent) primary else (if (seed == 0) ThemeManager.BRAND_SEED else seed)
         val accentRow = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(12), 0, dp(4))
-            isClickable = true
+            isClickable = !dynamicAccent
+            alpha = if (dynamicAccent) 0.62f else 1f
             addView(View(this@MainActivity).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) }
                 background = rounded(previewColor, dp(999), outline)
@@ -1510,14 +1597,15 @@ class MainActivity : Activity() {
                 setTextColor(textMain)
             })
             col.addView(TextView(this@MainActivity).apply {
-                text = "当前：$effectiveColor · 点击选择品牌青绿、预设色或自定义 Hex"
+                text = if (dynamicAccent) "当前：$effectiveColor · 自定义色板暂不生效，关闭 Monet 后可选"
+                else "当前：$effectiveColor · 点击选择预设色或自定义 Hex"
                 textSize = 12f
                 setTextColor(textSub)
                 setPadding(0, dp(3), 0, 0)
             })
             addView(col)
-            addView(iconImage("ic_chevron_right", dp(18), textSub))
-            setOnClickListener { showAccentPickerDialog() }
+            if (!dynamicAccent) addView(iconImage("ic_chevron_right", dp(18), textSub))
+            setOnClickListener { if (!dynamicAccent) showAccentPickerDialog() }
         }
         addView(accentRow)
     }
@@ -2697,7 +2785,21 @@ class MainActivity : Activity() {
     }
 
     private fun buildCustomRulesCard(parsed: RuleEngine.ExtraRules, raw: String): View {
-        if (parsed.rules.isEmpty()) {
+        val items = ArrayList<UiCustomRule>()
+        parsed.rules.forEach { items.add(UiCustomRule(true, it.lineIndex, it.domain, it.packageName, it.rawLine)) }
+        raw.split("\n").forEachIndexed { idx, line ->
+            val t = line.trim()
+            if (t.startsWith("#")) {
+                val body = t.trimStart('#').trim()
+                if (body.isNotEmpty()) {
+                    val sub = RuleEngine.parseExtraRules(body)
+                    val r = sub.rules.firstOrNull()
+                    if (r != null && sub.errors.isEmpty()) items.add(UiCustomRule(false, idx, r.domain, r.packageName, line))
+                }
+            }
+        }
+        items.sortBy { it.lineIndex }
+        if (items.isEmpty()) {
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 background = rounded(surface, dp(20))
@@ -2724,11 +2826,12 @@ class MainActivity : Activity() {
             background = rounded(surface, dp(20))
             elevation = dpf(0.5f)
             setPadding(dp(16), dp(2), dp(16), dp(2))
-            parsed.rules.forEachIndexed { index, rule ->
+            items.forEachIndexed { index, rule ->
                 val installed = isPkgInstalled(rule.packageName)
                 addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, dp(12), 0, dp(12))
+                    minimumHeight = dp(UiTokens.Size.touchTarget)
                     isClickable = true
                     val head = LinearLayout(this@MainActivity).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -2738,29 +2841,69 @@ class MainActivity : Activity() {
                         text = rule.domain
                         textSize = 14f
                         typeface = Typeface.MONOSPACE
-                        setTextColor(textMain)
+                        setTextColor(if (rule.active) textMain else textSub)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     })
                     head.addView(TextView(this@MainActivity).apply {
-                        text = if (installed) "已安装" else "未安装"
-                        textSize = 11f
+                        text = if (rule.active) "已启用" else "已停用"
+                        textSize = 10.5f
                         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                        setTextColor(if (installed) successColor else warn)
+                        setTextColor(if (rule.active) onSuccessContainer else textSub)
+                        setPadding(dp(7), dp(2), dp(7), dp(2))
+                        background = rounded(if (rule.active) successContainer else surfaceLow, dp(999))
                     })
                     head.addView(iconImage("ic_chevron_right", dp(18), textSub).apply {
                         layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(4) }
                     })
                     addView(head)
                     addView(TextView(this@MainActivity).apply {
-                        text = "→ ${rule.packageName}  ·  第 ${rule.lineIndex + 1} 行"
+                        text = "→ ${rule.packageName}  ·  第 ${rule.lineIndex + 1} 行  ·  优先级 ${index + 1}（越小越先匹配）" +
+                            if (rule.active) "" else "  ·  已停用，不参与匹配"
                         textSize = 12f
                         typeface = Typeface.MONOSPACE
-                        setTextColor(if (installed) textSub else warn)
+                        setTextColor(if (!rule.active) textSub else if (installed) textSub else warn)
                         setPadding(0, dp(4), 0, 0)
                     })
-                    setOnClickListener { showCustomRuleDialog(rule, raw) }
+                    val foot = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(2), 0, 0)
+                    }
+                    foot.addView(TextView(this@MainActivity).apply {
+                        text = when {
+                            !rule.active -> "停用中 · 不参与 URL 匹配"
+                            installed -> "目标 APP 已安装 · 点击行可编辑"
+                            else -> "目标 APP 未安装 · 命中时回退浏览器"
+                        }
+                        textSize = 11f
+                        setTextColor(if (rule.active && !installed) warn else textSub)
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    foot.addView(TextView(this@MainActivity).apply {
+                        text = if (rule.active) "停用规则" else "启用规则"
+                        textSize = 11.5f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        setTextColor(primary)
+                        isClickable = true
+                        setPadding(dp(10), dp(6), dp(4), dp(6))
+                        setOnClickListener {
+                            val lines = raw.split("\n").toMutableList()
+                            if (rule.lineIndex in lines.indices) {
+                                lines[rule.lineIndex] = if (rule.active) "# " + lines[rule.lineIndex].trim() else lines[rule.lineIndex].trim().trimStart('#').trim()
+                                commitPref("linkOpenRules", lines.joinToString("\n"))
+                                renderDestination(2)
+                            }
+                        }
+                    })
+                    addView(foot)
+                    setOnClickListener {
+                        val existing = RuleEngine.ParsedRule(rule.lineIndex, rule.domain, rule.packageName, rule.rawLine)
+                        showCustomRuleDialog(existing, raw)
+                    }
                 })
-                if (index != parsed.rules.lastIndex) addView(View(this@MainActivity).apply {
+                if (index != items.lastIndex) addView(View(this@MainActivity).apply {
                     layoutParams = LinearLayout.LayoutParams(-1, dp(1))
                     setBackgroundColor(withAlpha(outline, 0.75f))
                 })
@@ -2815,24 +2958,38 @@ class MainActivity : Activity() {
         }
         box.addView(err)
         box.addView(TextView(this).apply {
-            text = "保存后立即生效。命中时按行序取第一条匹配规则（host 相同或为其子域名），并优先于内置应用规则。"
+            text = "保存后立即生效。命中时按行序取第一条匹配规则（host 相同或为其子域名），并优先于内置应用规则。已停用的规则保存后仍保持停用，可在列表点「启用规则」恢复。"
             textSize = 11.5f
             setTextColor(textSub)
             setLineSpacing(dpf(1.4f), 1f)
             setPadding(0, dp(8), 0, 0)
         })
+        var dlg: AlertDialog? = null
         val builder = AlertDialog.Builder(this)
             .setTitle(if (existing == null) "添加自定义规则" else "编辑自定义规则")
             .setView(box).setPositiveButton("保存", null).setNegativeButton("取消", null)
         if (existing != null) {
             builder.setNeutralButton("删除") { _, _ ->
-                commitPref("linkOpenRules", RuleEngine.removeRule(raw, existing.lineIndex))
-                renderDestination(2)
+                try {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("删除自定义规则？")
+                        .setMessage("将删除规则：\n${existing.domain} → ${existing.packageName}\n位于第 ${existing.lineIndex + 1} 行（含停用状态）。\n\n操作立即写入并生效，不可撤销。")
+                        .setPositiveButton("删除规则") { _, _ ->
+                            commitPref("linkOpenRules", RuleEngine.removeRule(raw, existing.lineIndex))
+                            dlg?.dismiss()
+                            renderDestination(2)
+                        }
+                        .setNegativeButton("取消", null)
+                        .show()
+                } catch (_: Throwable) {
+                    dlg?.dismiss()
+                }
             }
         }
-        val dlg = builder.create()
-        dlg.setOnShowListener {
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        dlg = builder.create()
+        dlg?.setOnShowListener {
+            val d = dlg ?: return@setOnShowListener
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val domain = domainInput.text.toString()
                 val pkg = pkgInput.text.toString()
                 val result = if (existing == null) RuleEngine.addRule(raw, domain, pkg)
@@ -2841,12 +2998,19 @@ class MainActivity : Activity() {
                     err.text = result.second; err.visibility = View.VISIBLE
                     return@setOnClickListener
                 }
-                commitPref("linkOpenRules", result.first)
-                dlg.dismiss()
+                var newRaw = result.first
+                // 编辑已停用的规则（# 前缀）时保持停用状态，避免一次编辑意外重新启用
+                if (existing != null && existing.rawLine.trim().startsWith("#")) {
+                    val lines = newRaw.split("\n").toMutableList()
+                    if (existing.lineIndex in lines.indices) lines[existing.lineIndex] = "# " + lines[existing.lineIndex].trim()
+                    newRaw = lines.joinToString("\n")
+                }
+                commitPref("linkOpenRules", newRaw)
+                d?.dismiss()
                 renderDestination(2)
             }
         }
-        dlg.show()
+        dlg?.show()
     }
 
     private fun buildRuleErrorsCard(errors: List<RuleEngine.RuleError>): View = LinearLayout(this).apply {
@@ -3068,17 +3232,114 @@ class MainActivity : Activity() {
         }
         content.addView(stageSectionLabel("Hook 健康度"))
         addBlock(content, buildHookHealthCard(snapshot), 0)
-        content.addView(stageSectionLabel("事件日志", "清空日志", {
-            try {
-                DiagnosticsStore.clearEvents(this)
-            } catch (_: Throwable) {
-            }
-            diagnosisChecks = null
-            rerenderPreservingScroll()
-        }))
+        content.addView(stageSectionLabel("事件日志"))
+        val eventActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), 0, dp(2), dp(2))
+        }
+        eventActions.addView(stageTextButton("复制诊断报告") { copyDiagnosticReport() })
+        eventActions.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        eventActions.addView(stageTextButton("清空日志", errorColor) { confirmClearDiagnosticEvents() })
+        content.addView(eventActions)
+        addBlock(content, buildDiagSearch(), 4)
         addBlock(content, buildLogFilterChips(), 0)
-        addBlock(content, buildEventList(snapshot), 8)
+        val listHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        diagEventContainer = listHost
+        addBlock(content, listHost, 8)
+        refreshDiagEventList(snapshot)
         return pageScroll(content)
+    }
+
+    private fun buildDiagSearch(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = rounded(surface, dp(16), outline)
+        setPadding(dp(12), 0, dp(6), 0)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(UiTokens.Size.touchTarget)).apply { bottomMargin = dp(8) }
+        addView(iconImage("ic_search", dp(19), textSub))
+        val edit = EditText(this@MainActivity).apply {
+            hint = "搜索事件：模块、进程、等级或内容…"
+            textSize = 14f
+            isSingleLine = true
+            setTextColor(textMain)
+            setHintTextColor(textSub)
+            background = null
+            setPadding(dp(8), 0, dp(4), 0)
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
+            setText(diagSearch)
+            if (diagSearch.isNotEmpty()) setSelection(diagSearch.length)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    diagSearch = s?.toString().orEmpty()
+                    refreshDiagEventList()
+                }
+            })
+        }
+        addView(edit)
+    }
+
+    private fun refreshDiagEventList(snapshot: DiagnosticsStore.Snapshot? = null) {
+        val host = diagEventContainer ?: return
+        host.removeAllViews()
+        host.addView(buildEventList(snapshot ?: DiagnosticsStore.snapshot(this)))
+    }
+
+    private fun confirmClearDiagnosticEvents() {
+        val count = DiagnosticsStore.snapshot(this).events.size
+        try {
+            AlertDialog.Builder(this)
+                .setTitle("清空事件日志？")
+                .setMessage("将清空 $count 条遥测事件（心跳、初始化、Hook 上报与日志中的配置变更副本）。\n\n独立保存的配置变更历史（changes_json）与 TIM 已加载配置快照（appliedSnapshot）会保留；操作不可撤销。")
+                .setPositiveButton("清空日志") { _, _ ->
+                    try { DiagnosticsStore.clearEvents(this) } catch (_: Throwable) {}
+                    diagnosisChecks = null
+                    rerenderPreservingScroll()
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (_: Throwable) {}
+    }
+
+    private fun copyDiagnosticReport() {
+        val snapshot = DiagnosticsStore.snapshot(this)
+        val tim = readTimInfo()
+        val sb = StringBuilder()
+        sb.append("BT7274 诊断报告\n")
+        sb.append("模块版本：${appVersionName()}（${Telemetry.MODULE_VERSION}）\n")
+        sb.append("目标 TIM：${if (tim.installed) "${tim.versionName} (${tim.versionCode})" else "未安装"}\n")
+        val hb = snapshot.heartbeat
+        sb.append("TIM 心跳：").append(
+            if (hb == null) "未收到"
+            else "${if (heartbeatFresh(hb)) "正常（150 秒内）" else "已超时"} · ${hb.proc} · 模块 ${hb.moduleVersion} · ${formatDateTime(hb.ts)}"
+        ).append("\n")
+        val applied = snapshot.applied
+        sb.append("已加载配置快照：").append(
+            if (applied == null) "未收到"
+            else "${formatDateTime(applied.ts)} · ${applied.proc.ifBlank { "未知进程" }} · 模块 ${applied.moduleVersion} · ${applied.toggles.size} 项（${applied.toggles.values.count { it }} 项开）"
+        ).append("\n")
+        val pending = pendingToggleDiffs(snapshot)
+        sb.append("待重启生效：${pending.size} 项").append(if (pending.isEmpty()) "" else "（${pending.take(6).joinToString("、") { FeatureRegistry.toggle(it.first)?.title ?: it.first }}${if (pending.size > 6) "…" else ""}）").append("\n")
+        val hook = snapshot.events.filter { it.kind == "hook" }
+        sb.append("事件统计：共 ${snapshot.events.size} 条（上限 ${DiagnosticsStore.MAX_EVENTS}）· 独立配置变更历史 ${snapshot.changes.size} 条\n")
+        sb.append("  Hook：INSTALLED ${hook.count { it.status == "INSTALLED" }} · MISS ${hook.count { it.status == "MISS" }} · ERROR ${hook.count { it.status == "ERROR" }} · SKIPPED ${hook.count { it.status == "SKIPPED" }}\n")
+        sb.append("  初始化 ${snapshot.events.count { it.kind == "init" }} 条\n")
+        sb.append("  （不含群号、账号、私聊内容或原始事件消息，仅聚合统计）\n")
+        val checks = diagnosisChecks
+        if (checks == null) sb.append("一键诊断：尚未执行\n")
+        else {
+            sb.append("一键诊断：通过 ${checks.count { it.status == "PASS" }} · 警告 ${checks.count { it.status == "WARN" }} · 失败 ${checks.count { it.status == "FAIL" }} · 待检查 ${checks.count { it.status == "INCONCLUSIVE" }}\n")
+            checks.forEach { sb.append("【${it.status}】${it.title}：${it.detail}\n") }
+        }
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("BT7274 诊断报告", sb.toString()))
+            android.widget.Toast.makeText(this, "诊断报告已复制", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+            showSimpleDialog("复制失败", t.message ?: t.javaClass.simpleName)
+        }
     }
 
     private fun telemetryBadge(text: String, bg: Int, fg: Int): TextView = TextView(this).apply {
@@ -3363,10 +3624,12 @@ class MainActivity : Activity() {
         val error = evs.lastOrNull { it.status == "ERROR" }
         val miss = evs.lastOrNull { it.status == "MISS" }
         val installed = evs.lastOrNull { it.status == "INSTALLED" }
+        val skipped = evs.lastOrNull { it.status == "SKIPPED" }
         return when {
             error != null -> ModuleHealth("异常", errorColor, "ERROR: ${error.message.take(120)} · ${error.hookTag} @ ${error.proc}", evs)
             miss != null -> ModuleHealth("MISS", warn, "MISS: ${miss.message.take(120)} · ${miss.hookTag} @ ${miss.proc}", evs)
             installed != null -> ModuleHealth("正常", successColor, "INSTALLED · ${evs.count { it.status == "INSTALLED" }} 次上报 · 最近 ${formatTime(installed.ts)} @ ${installed.proc}", evs)
+            skipped != null -> ModuleHealth("已跳过", textSub, "SKIPPED · 功能关闭或宿主版本不满足时跳过，不统计为异常 · ${formatTime(skipped.ts)} @ ${skipped.proc}", evs)
             else -> ModuleHealth("待检查", warn, "仅有非安装类事件，暂无结论", evs)
         }
     }
@@ -3379,7 +3642,7 @@ class MainActivity : Activity() {
         val counts = healths.values.groupingBy { it.label }.eachCount()
         setPadding(dp(16), dp(12), dp(16), dp(2))
         addView(TextView(this@MainActivity).apply {
-            text = "正常 ${counts["正常"] ?: 0} · MISS ${counts["MISS"] ?: 0} · 异常 ${counts["异常"] ?: 0} · 待检查 ${counts["待检查"] ?: 0} · 已关闭 ${counts["已关闭"] ?: 0}"
+            text = "正常 ${counts["正常"] ?: 0} · MISS ${counts["MISS"] ?: 0} · 异常 ${counts["异常"] ?: 0} · 待检查 ${counts["待检查"] ?: 0} · 已关闭 ${counts["已关闭"] ?: 0} · 已跳过 ${counts["已跳过"] ?: 0}"
             textSize = 12f
             setTextColor(textSub)
             setLineSpacing(dpf(1.45f), 1f)
@@ -3464,7 +3727,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(2), dp(4), dp(8))
         }
-        val filters = listOf("all" to "全部", "init" to "初始化", "INSTALLED" to "成功", "MISS" to "MISS", "ERROR" to "异常", "config" to "配置变更")
+        val filters = listOf("all" to "全部", "init" to "初始化", "INSTALLED" to "成功", "SKIPPED" to "跳过", "MISS" to "MISS", "ERROR" to "异常", "config" to "配置变更")
         filters.forEach { (id, label) ->
             val selected = logFilter == id
             row.addView(TextView(this@MainActivity).apply {
@@ -3495,11 +3758,16 @@ class MainActivity : Activity() {
             DiagnosticsStore.Event(it.ts, "config", "", it.key, it.source, "CHANGE", it.message)
         }.sortedByDescending { it.ts }
         val combined = (all.filter { it.kind != "config" } + changeEvents).sortedByDescending { it.ts }
-        val filtered = when (logFilter) {
+        val byFilter = when (logFilter) {
             "all" -> combined
             "init" -> all.filter { it.kind == "init" }
             "config" -> changeEvents
             else -> all.filter { it.kind == "hook" && it.status == logFilter }
+        }
+        val q = diagSearch.trim().lowercase()
+        val filtered = if (q.isEmpty()) byFilter else byFilter.filter { ev ->
+            val hay = listOf(ev.message, ev.hookTag, ev.proc, ev.status, ev.kind, ev.moduleId, moduleTitle(ev.moduleId), eventLabel(ev)).joinToString(" ").lowercase()
+            hay.contains(q)
         }
         if (filtered.isEmpty()) {
             return LinearLayout(this).apply {
@@ -3508,13 +3776,13 @@ class MainActivity : Activity() {
                 elevation = dpf(0.5f)
                 setPadding(dp(16), dp(16), dp(16), dp(16))
                 addView(TextView(this@MainActivity).apply {
-                    text = if (all.isEmpty()) "暂无运行事件" else "当前筛选条件下没有事件"
+                    text = if (all.isEmpty()) "暂无运行事件" else if (q.isNotEmpty()) "没有匹配「${diagSearch.trim()}」的事件" else "当前筛选条件下没有事件"
                     textSize = 14.5f
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                     setTextColor(textMain)
                 })
                 addView(TextView(this@MainActivity).apply {
-                    text = if (all.isEmpty()) "启动或重启 TIM 后，这里会出现进程心跳、模块加载与 Hook 安装上报；若始终为空，请检查 LSPosed 作用域。" else "切换到「全部」查看其他事件。"
+                    text = if (all.isEmpty()) "启动或重启 TIM 后，这里会出现进程心跳、模块加载与 Hook 安装上报；若始终为空，请检查 LSPosed 作用域。" else if (q.isNotEmpty()) "尝试更换关键词，或清空搜索后切换到「全部」查看其他事件。" else "切换到「全部」查看其他事件。"
                     textSize = 12f
                     setTextColor(textSub)
                     setLineSpacing(dpf(1.5f), 1f)
@@ -3528,7 +3796,7 @@ class MainActivity : Activity() {
             elevation = dpf(0.5f)
             setPadding(dp(16), dp(10), dp(16), dp(2))
             addView(TextView(this@MainActivity).apply {
-                text = "显示 ${minOf(filtered.size, 100)} 条 / 当前筛选共 ${filtered.size} 条（最多保留 ${DiagnosticsStore.MAX_EVENTS} 条历史事件）"
+                text = "显示 ${minOf(filtered.size, 100)} 条 / 当前筛选共 ${filtered.size} 条" + (if (q.isNotEmpty()) " · 搜索「${diagSearch.trim()}」" else "") + "（最多保留 ${DiagnosticsStore.MAX_EVENTS} 条历史事件）"
                 textSize = 11.5f
                 setTextColor(textSub)
                 setPadding(0, 0, 0, dp(4))
@@ -3556,8 +3824,8 @@ class MainActivity : Activity() {
                         setPadding(dp(8), 0, dp(8), 0)
                     })
                     head.addView(TextView(this@MainActivity).apply {
-                        text = if (ev.moduleId.isNotEmpty()) moduleTitle(ev.moduleId) else ev.hookTag
-                        textSize = 12f
+                        text = (if (ev.moduleId.isNotEmpty()) moduleTitle(ev.moduleId) else ev.hookTag) + " · " + ev.proc.ifBlank { "未知进程" }
+                        textSize = 11.5f
                         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                         setTextColor(textMain)
                         maxLines = 1
@@ -3817,31 +4085,32 @@ class MainActivity : Activity() {
             setBackgroundColor(this@MainActivity.background)
         }
         if (miuix) {
-            bar.setPadding(dp(22), dp(12), dp(20), dp(8))
+            bar.setPadding(dp(UiTokens.Spacing.lg), dp(6), dp(UiTokens.Spacing.lg), dp(UiTokens.Spacing.xxs))
             bar.addView(ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
                 val id = resources.getIdentifier("ic_launcher", "mipmap", packageName)
                 if (id != 0) setImageResource(id)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             })
             bar.addView(TextView(this).apply {
                 text = "BT7274"
-                textSize = 24f
+                textSize = 21f
                 typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 setTextColor(textMain)
-                setPadding(dp(10), 0, 0, 0)
+                setPadding(dp(UiTokens.Spacing.sm), 0, 0, 0)
+                includeFontPadding = false
             })
             bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
             bar.addView(TextView(this).apply {
                 text = "v$ver"
-                textSize = 12f
+                textSize = 11.5f
                 typeface = Typeface.MONOSPACE
                 setTextColor(textSub)
             })
         } else {
-            bar.setPadding(dp(20), dp(10), dp(16), dp(8))
+            bar.setPadding(dp(UiTokens.Spacing.lg), dp(6), dp(UiTokens.Spacing.lg), dp(UiTokens.Spacing.xxs))
             val icon = ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
                 val id = resources.getIdentifier("ic_launcher", "mipmap", packageName)
                 if (id != 0) setImageResource(id)
                 background = rounded(withAlpha(surfaceLow, 0.95f), dp(11), outline)
@@ -3851,11 +4120,12 @@ class MainActivity : Activity() {
             bar.addView(icon)
             bar.addView(TextView(this).apply {
                 text = "BT7274"
-                textSize = 21f
+                textSize = 20f
                 typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
                 setTextColor(textMain)
                 letterSpacing = 0.01f
-                setPadding(dp(11), 0, 0, 0)
+                setPadding(dp(UiTokens.Spacing.sm), 0, 0, 0)
+                includeFontPadding = false
             })
             bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
             bar.addView(TextView(this).apply {
@@ -3863,7 +4133,8 @@ class MainActivity : Activity() {
                 textSize = 11f
                 typeface = Typeface.MONOSPACE
                 setTextColor(onPrimaryContainer)
-                setPadding(dp(10), dp(4), dp(10), dp(4))
+                gravity = Gravity.CENTER
+                setPadding(dp(10), dp(3), dp(10), dp(3))
                 background = rounded(primaryContainer, dp(999))
             })
         }

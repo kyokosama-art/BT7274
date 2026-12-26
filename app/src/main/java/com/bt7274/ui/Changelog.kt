@@ -6,6 +6,17 @@ object Changelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            38L, "5.2.0", "UI 2.0 优化版：首页/导航、功能、规则、诊断、设置精修",
+            """
+            • 首页：压缩全局品牌区/标题/TIM 目标卡；配置与运行状态分行显示；概览标题/摘要优雅截断；底部五栏 Dock 减重，统一图标 22dp/选中 primaryContainer 胶囊；显式 Insets 与 36dp 滚动底部留白
+            • 功能：分类计数明确为「N 个模块（M 个已启用）」；列表行 48dp 触控；风险文字胶囊「高风险/中风险」；详情补 key/当前值/默认值；运行状态改为真实遥测（不再固定「待检查」），显示 INSTALLED 次数/进程/appliedSnapshot
+            • 规则：自定义规则支持停用/启用（# 注释行保存，完全兼容原 linkOpenRules，RuleEngine 忽略 # 行）；显示优先级/行号/启停状态/安装状态；删除需二次确认；编辑停用规则保持停用
+            • 诊断：事件搜索框、SKIPPED 跳过筛选与健康度语义（不计异常）、事件行显示进程、清空日志确认（保留独立变更历史/appliedSnapshot）、复制聚合诊断报告（不含敏感数据）
+            • 设置：Monet 开启时主色调行明确禁用并提示自定义色板暂不生效，关闭后启用并恢复色板选择；精简风格/Monet 说明
+            • 工程：补齐 app/libs xposed-api-stub 使 Gradle assembleRelease 可构建；版本 5.2.0（versionCode 38）；Hook/配置 key/默认值/RuleEngine/备份/遥测核心未改
+            """.trimIndent()
+        ),
+        Entry(
             37L, "5.1.2", "二级页返回键居中 + 组件对齐审查",
             """
             • 修复二级页面（功能详情、群接龙）返回键图标贴在圆形遮罩左上角的问题：backButton 改用 FrameLayout.LayoutParams(22dp, 22dp, Gravity.CENTER) 显式居中；旧版图标偏移约 11dp
