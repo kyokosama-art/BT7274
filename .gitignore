@@ -15,8 +15,9 @@ stub-out/
 *.dex
 *.class
 
-# --- 编译期 jar 由 stub-src 生成，不入库 ---
+# --- 编译期 jar 不入库，仅保留构建所需的 Xposed API 桩 ---
 app/libs/*.jar
+!app/libs/xposed-api-stub-1.5.jar
 
 # --- IDE ---
 .idea/
