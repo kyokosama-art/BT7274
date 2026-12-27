@@ -22,7 +22,9 @@ class TelemetryPayloadValidator(
         val accepted: Boolean,
         val normalized: String? = null,
         val kind: String? = null,
-        val reason: String? = null
+        val reason: String? = null,
+        /** 仅时间窗口类失败（future_timestamp / stale_state_snapshot）为 true：Provider 返回 retry，Telemetry 重排队而非永久丢弃。 */
+        val retryable: Boolean = false
     )
 
     companion object {
@@ -48,7 +50,7 @@ class TelemetryPayloadValidator(
         private val HOOK_TAG_REGEX = Regex("^[A-Za-z0-9_.:-]{1,128}$")
     }
 
-    private fun reject(reason: String): Result = Result(false, reason = reason)
+    private fun reject(reason: String, retryable: Boolean = false): Result = Result(false, reason = reason, retryable = retryable)
 
     private fun strictString(o: JSONObject, key: String): String? = (o.opt(key) as? String)?.takeIf { o.has(key) }
 
@@ -116,9 +118,9 @@ class TelemetryPayloadValidator(
 
         val ts = strictLong(o, "ts") ?: return reject("invalid_ts")
         if (ts <= 0L) return reject("invalid_ts")
-        if (ts > nowMillis + FUTURE_TOLERANCE_MS) return reject("future_timestamp")
+        if (ts > nowMillis + FUTURE_TOLERANCE_MS) return reject("future_timestamp", retryable = true)
         val isStateSnapshot = kind == "heartbeat" || kind == "applied"
-        if (isStateSnapshot && ts < nowMillis - STATE_SNAPSHOT_MAX_AGE_MS) return reject("stale_state_snapshot")
+        if (isStateSnapshot && ts < nowMillis - STATE_SNAPSHOT_MAX_AGE_MS) return reject("stale_state_snapshot", retryable = true)
         // 历史事件（hook/init/config）不设 10 分钟下限：排队迟到的旧事件仍应被接受并保留历史真实性。
 
         val proc = strictString(o, "proc") ?: return reject("invalid_proc")

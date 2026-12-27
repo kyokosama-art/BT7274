@@ -12,9 +12,11 @@ import android.os.Binder
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
 import com.bt7274.diagnostics.DiagnosticsStore
 import com.bt7274.rules.RuleEngine
 import com.bt7274.security.ProviderAccessPolicy
+import com.bt7274.security.ReportOutcome
 import com.bt7274.security.ReportProtocol
 import com.bt7274.security.ResolveUrlValidator
 import com.bt7274.security.ReportRateLimiter
@@ -130,15 +132,24 @@ class ConfigProvider : ContentProvider() {
     }
 
     private fun handleReport(ctx: Context, arg: String?, callingUid: Int): Bundle {
-        val now = System.currentTimeMillis()
-        if (!rateLimiter.allowRequest(callingUid, now)) return retryBundle("rate_limited")
-        val validated = payloadValidator.validate(arg, now)
+        // 两套时基必须分开：
+        //  - Payload 的 ts 是 Unix wall-clock（协议不变，用于诊断时间与状态快照新鲜度）；
+        //  - ReportRateLimiter 只用单调 elapsedRealtime，系统时间回拨不会让旧窗口时间戳无法清理。
+        val nowWall = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (!rateLimiter.allowRequest(callingUid, nowElapsed)) return retryBundle("rate_limited")
+        val validated = payloadValidator.validate(arg, nowWall)
         if (!validated.accepted || validated.normalized == null) {
-            return rejectedBundle(validated.reason ?: "invalid_payload")
+            // 时钟跳变导致的 future_timestamp / stale_state_snapshot 仍受时间限制（不接收），
+            // 但返回 retry 而非 rejected，Telemetry.flush 会保留重试而不是永久丢弃。
+            return when (ReportProtocol.rejectionOutcome(validated.retryable)) {
+                ReportOutcome.RETRYABLE -> retryBundle(validated.reason ?: "retryable_validation")
+                else -> rejectedBundle(validated.reason ?: "invalid_payload")
+            }
         }
         val kind = validated.kind ?: return rejectedBundle("invalid_kind")
         if (kind == "heartbeat" || kind == "applied") {
-            if (!rateLimiter.allowStateSnapshot(callingUid, now)) return retryBundle("rate_limited_state")
+            if (!rateLimiter.allowStateSnapshot(callingUid, nowElapsed)) return retryBundle("rate_limited_state")
         }
         return try {
             DiagnosticsStore.record(ctx, validated.normalized)

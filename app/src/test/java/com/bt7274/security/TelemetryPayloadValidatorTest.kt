@@ -109,19 +109,23 @@ class TelemetryPayloadValidatorTest {
         val eightDaysAgo = now - 8L * 24 * 3600 * 1000
         ok(hook(ts = eightDaysAgo)); ok(init(ts = eightDaysAgo)); ok(config(ts = eightDaysAgo))
         // 状态快照有独立的新鲜度要求（10 分钟）
-        rejected(heartbeat(ts = now - TelemetryPayloadValidator.STATE_SNAPSHOT_MAX_AGE_MS - 1).toString(), "stale_state_snapshot")
-        rejected(applied(ts = now - TelemetryPayloadValidator.STATE_SNAPSHOT_MAX_AGE_MS - 1).toString(), "stale_state_snapshot")
+        val staleHb = rejected(heartbeat(ts = now - TelemetryPayloadValidator.STATE_SNAPSHOT_MAX_AGE_MS - 1).toString(), "stale_state_snapshot")
+        assertTrue("stale state must be retryable (clock jump), not permanently rejected", staleHb.retryable)
+        val staleAp = rejected(applied(ts = now - TelemetryPayloadValidator.STATE_SNAPSHOT_MAX_AGE_MS - 1).toString(), "stale_state_snapshot")
+        assertTrue(staleAp.retryable)
         ok(heartbeat(ts = now - TelemetryPayloadValidator.STATE_SNAPSHOT_MAX_AGE_MS))
         ok(applied(ts = now - TelemetryPayloadValidator.STATE_SNAPSHOT_MAX_AGE_MS))
         // 未来时间容差 5 分钟（所有 kind）
         ok(heartbeat(ts = now + TelemetryPayloadValidator.FUTURE_TOLERANCE_MS))
-        rejected(heartbeat(ts = now + TelemetryPayloadValidator.FUTURE_TOLERANCE_MS + 1).toString(), "future_timestamp")
-        rejected(hook(ts = now + TelemetryPayloadValidator.FUTURE_TOLERANCE_MS + 1).toString(), "future_timestamp")
+        val futureHb = rejected(heartbeat(ts = now + TelemetryPayloadValidator.FUTURE_TOLERANCE_MS + 1).toString(), "future_timestamp")
+        assertTrue("future timestamp must be retryable (clock rollback), not permanently rejected", futureHb.retryable)
+        val futureHook = rejected(hook(ts = now + TelemetryPayloadValidator.FUTURE_TOLERANCE_MS + 1).toString(), "future_timestamp")
+        assertTrue(futureHook.retryable)
         // 类型/范围
-        rejected(hook().put("ts", "1800000000000").toString(), "invalid_ts")
-        rejected(hook().put("ts", now - 0.5).toString(), "invalid_ts")
-        rejected(hook().put("ts", 0).toString(), "invalid_ts")
-        rejected(hook().put("ts", true).toString(), "invalid_ts")
+        assertFalse(rejected(hook().put("ts", "1800000000000").toString(), "invalid_ts").retryable)
+        assertFalse(rejected(hook().put("ts", now - 0.5).toString(), "invalid_ts").retryable)
+        assertFalse(rejected(hook().put("ts", 0).toString(), "invalid_ts").retryable)
+        assertFalse(rejected(hook().put("ts", true).toString(), "invalid_ts").retryable)
     }
 
     @Test fun heartbeatFieldTypesAndRanges() {

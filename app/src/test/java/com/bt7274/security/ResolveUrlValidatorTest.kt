@@ -31,4 +31,22 @@ class ResolveUrlValidatorTest {
             assertFalse("should reject $v", ResolveUrlValidator.validate(v).valid)
         }
     }
+
+    @Test fun acceptsIpv6WithEmptyOrValidPortOnly() {
+        for (v in listOf("http://[::1]", "https://[::1]/a", "http://[::1]:80/a", "https://[2001:db8::1]:443/x?q=1", "http://[::ffff:192.0.2.1]:65535/a", "https://user@[::1]:8443/a")) {
+            assertTrue("should accept $v", ResolveUrlValidator.validate(v).valid)
+        }
+    }
+
+    @Test fun rejectsIpv6WithIllegalPortOrBracketsOrTrailingChars() {
+        for (v in listOf(
+            "http://[::1]:0/a", "http://[::1]:65536/a", "http://[::1]:abc/a", "http://[::1]:80x/a",
+            "http://[::1]:80:90/a", "http://[::1]:/a", "http://[::1]x/a", "http://[::1]garbage",
+            "http://[::1]]/a", "http://[::1][:80]/a", "http://[[::1]]/a", "http://[::1/a", "http://::1]/a",
+            "http://[]/a", "http://[::1/a", "http://example.com]/a", "http://example[::1]/a",
+            "http://[example.com]/a", "http://[gggg::1]/a", "http://[::1] :80/a"
+        )) {
+            assertFalse("should reject $v", ResolveUrlValidator.validate(v).valid)
+        }
+    }
 }

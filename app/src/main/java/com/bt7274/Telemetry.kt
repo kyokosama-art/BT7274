@@ -108,7 +108,8 @@ object Telemetry {
                             continue
                         }
                         ReportOutcome.RETRYABLE -> {
-                            // Provider 暂不可用/限流/进程被杀：保留本条，下一次心跳或 LinkRouter.flush 重试，避免丢快照。
+                            // Provider 暂不可用/限流/进程被杀/时钟跳变导致的时间窗口暂未通过（future_timestamp、
+                            // stale_state_snapshot）：保留本条，下一次心跳或 LinkRouter.flush 重试，避免永久丢弃。
                             if (queue.size < 400) queue.add(payload)
                             break
                         }

@@ -25,21 +25,36 @@ object ResolveUrlValidator {
         if (rest.any { it == '\\' }) return Result(false, "backslash_not_allowed")
         val hostPort = authority.substringAfterLast('@')
         if (hostPort.isBlank()) return Result(false, "missing_host")
-        val host = if (hostPort.startsWith("[")) {
+        if (hostPort.startsWith("[")) {
             val end = hostPort.indexOf(']')
+            if (end < 0) return Result(false, "invalid_bracket")
             if (end <= 1) return Result(false, "invalid_host")
-            hostPort.substring(1, end)
-        } else {
-            hostPort.substringBefore(':')
+            val inner = hostPort.substring(1, end)
+            // IPv6 字面量：仅允许十六进制、冒号与 IPv4 映射点号；必须含冒号（排除 [example.com]）。
+            if (!inner.contains(':') || inner.any { !(it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.') }) {
+                return Result(false, "invalid_ipv6")
+            }
+            val tail = hostPort.substring(end + 1)
+            if (tail.isNotEmpty()) {
+                // ']' 右侧只允许空字符串，或 ':' + 合法的 1..65535 端口；不能跳过端口/尾随字符检查。
+                if (!tail.startsWith(":")) return Result(false, "invalid_ipv6_suffix")
+                if (!validPort(tail.substring(1))) return Result(false, "invalid_port")
+            }
+            return Result(true)
         }
+        // 非方括号形式出现任何方括号都是非法 authority（未闭合/错位/尾随括号）。
+        if (hostPort.any { it == '[' || it == ']' }) return Result(false, "invalid_bracket")
+        val host = hostPort.substringBefore(':')
         if (host.isBlank()) return Result(false, "missing_host")
-        // 端口若非空必须是 1..65535 的数字
-        if (!hostPort.startsWith("[") && hostPort.contains(':')) {
-            val portText = hostPort.substringAfter(':')
-            if (portText.isEmpty() || portText.length > 5 || portText.any { !it.isDigit() }) return Result(false, "invalid_port")
-            val port = portText.toIntOrNull() ?: return Result(false, "invalid_port")
-            if (port !in 1..65535) return Result(false, "invalid_port")
+        if (hostPort.contains(':')) {
+            if (!validPort(hostPort.substringAfter(':'))) return Result(false, "invalid_port")
         }
         return Result(true)
+    }
+
+    private fun validPort(portText: String): Boolean {
+        if (portText.isEmpty() || portText.length > 5 || portText.any { !it.isDigit() }) return false
+        val port = portText.toIntOrNull() ?: return false
+        return port in 1..65535
     }
 }
