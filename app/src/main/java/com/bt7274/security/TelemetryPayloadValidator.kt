@@ -48,6 +48,8 @@ class TelemetryPayloadValidator(
         private val PROC_REGEX = Regex("^com\\.tencent\\.tim(?::[A-Za-z0-9_.-]{1,64})?$")
         private val MODULE_VERSION_REGEX = Regex("^\\d+\\.\\d+\\.\\d+(?:[-+][A-Za-z0-9._-]+)?$")
         private val HOOK_TAG_REGEX = Regex("^[A-Za-z0-9_.:-]{1,128}$")
+        private val BIG_INT_LONG_MIN = java.math.BigInteger.valueOf(Long.MIN_VALUE)
+        private val BIG_INT_LONG_MAX = java.math.BigInteger.valueOf(Long.MAX_VALUE)
     }
 
     private fun reject(reason: String, retryable: Boolean = false): Result = Result(false, reason = reason, retryable = retryable)
@@ -68,7 +70,9 @@ class TelemetryPayloadValidator(
                     if (!d.isFinite() || d != Math.floor(d)) return null
                     d.toLong()
                 }
-                is java.math.BigInteger -> n.longValueExact()
+                is java.math.BigInteger ->
+                    if (n.compareTo(BIG_INT_LONG_MIN) < 0 || n.compareTo(BIG_INT_LONG_MAX) > 0) null
+                    else n.toLong()
                 is java.math.BigDecimal -> n.longValueExact()
                 else -> n.toLong()
             }

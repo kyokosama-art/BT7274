@@ -5,8 +5,10 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigInteger
 
 class TelemetryPayloadValidatorTest {
     private val now = 1_800_000_000_000L
@@ -188,5 +190,55 @@ class TelemetryPayloadValidatorTest {
             put("identity", JSONObject.NULL); put("antiRecall", false); put("hideQZoneAd", true)
         }).toString(), "invalid_toggle_type")
         rejected(applied().put("toggles", JSONObject(toggles as Map<*, *>)).put("moduleVersion", "5.2").toString(), "invalid_module_version")
+    }
+
+    /**
+     * JSON 字符串里的 Long.MIN/MAX 经 org.json 解析后是 Long，不会进入 BigInteger 分支；
+     * 这里直接调用私有 strictLong（仅测试反射，不扩大生产可见性）覆盖 BigInteger 的 compareTo 边界。
+     */
+    private fun strictLongOf(value: Number): Long? {
+        val obj = JSONObject().apply { put("value", value) }
+        val method = TelemetryPayloadValidator::class.java.getDeclaredMethod(
+            "strictLong", JSONObject::class.java, String::class.java
+        )
+        method.isAccessible = true
+        return method.invoke(validator, obj, "value") as Long?
+    }
+
+    @Test fun bigIntegerStrictLongBoundaryValues() {
+        val max = BigInteger.valueOf(Long.MAX_VALUE)
+        val min = BigInteger.valueOf(Long.MIN_VALUE)
+        assertEquals(Long.MAX_VALUE, strictLongOf(max)!!)
+        assertEquals(Long.MIN_VALUE, strictLongOf(min)!!)
+        assertNull(strictLongOf(max.add(BigInteger.ONE)))
+        assertNull(strictLongOf(min.subtract(BigInteger.ONE)))
+        assertEquals(42L, strictLongOf(BigInteger.valueOf(42))!!)
+        assertEquals(-42L, strictLongOf(BigInteger.valueOf(-42))!!)
+    }
+
+    @Test fun heartbeatTimVersionCodeBoundaryUsesActualJsonNumberTypesAndExistingRejectReasons() {
+        // org.json 20231013: within-Long-range integers parse as Long; out-of-range integers parse as BigInteger.
+        val maxRaw = heartbeat().put("timVersionCode", Long.MAX_VALUE).toString()
+        assertTrue(JSONObject(maxRaw).opt("timVersionCode") is Long)
+        val maxAccepted = ok(JSONObject(maxRaw))
+        assertEquals(Long.MAX_VALUE, JSONObject(maxAccepted.normalized!!).getLong("timVersionCode"))
+
+        val maxPlusOne = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)
+        val maxPlusOneRaw = heartbeat().put("timVersionCode", maxPlusOne).toString()
+        assertTrue(JSONObject(maxPlusOneRaw).opt("timVersionCode") is BigInteger)
+        rejected(maxPlusOneRaw, "invalid_tim_version_code")
+
+        val minRaw = heartbeat().put("timVersionCode", Long.MIN_VALUE).toString()
+        assertTrue(JSONObject(minRaw).opt("timVersionCode") is Long)
+        rejected(minRaw, "invalid_tim_version_code")
+
+        val minMinusOne = BigInteger.valueOf(Long.MIN_VALUE).subtract(BigInteger.ONE)
+        val minMinusOneRaw = heartbeat().put("timVersionCode", minMinusOne).toString()
+        assertTrue(JSONObject(minMinusOneRaw).opt("timVersionCode") is BigInteger)
+        rejected(minMinusOneRaw, "invalid_tim_version_code")
+
+        val positive = ok(heartbeat().put("timVersionCode", 4050))
+        assertEquals(4050L, JSONObject(positive.normalized!!).getLong("timVersionCode"))
+        rejected(heartbeat().put("timVersionCode", -1).toString(), "invalid_tim_version_code")
     }
 }
