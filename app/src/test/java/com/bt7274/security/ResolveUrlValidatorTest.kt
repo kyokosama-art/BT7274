@@ -49,4 +49,46 @@ class ResolveUrlValidatorTest {
             assertFalse("should reject $v", ResolveUrlValidator.validate(v).valid)
         }
     }
+
+    @Test fun ipv6LiteralAcceptsCompressedFullAndIpv4MappedForms() {
+        val valid = listOf(
+            "::", "::1", "1::", "2001:db8::1", "fe80::",
+            "2001:0db8:0000:0000:0000:ff00:0042:8329", "1:2:3:4:5:6:7:8",
+            "::ffff:192.0.2.128", "::ffff:0:192.0.2.128", "2001:db8::192.0.2.1",
+            "1:2:3:4:5:6:192.0.2.1", "ABCD:EF01:2345:6789:ABCD:EF01:2345:6789"
+        )
+        for (addr in valid) {
+            assertTrue("IPv6 literal should be valid: $addr", ResolveUrlValidator.isValidIpv6Literal(addr))
+            assertTrue("URL with IPv6 should be valid: $addr", ResolveUrlValidator.validate("http://[$addr]/a").valid)
+        }
+    }
+
+    @Test fun ipv6LiteralRejectsMultipleCompressionOverflowBadHexAndColonCombos() {
+        val invalid = listOf(
+            // 多个连续/重复压缩段
+            "1::2::3", "2001:db8::1::2", "::1::", "::::",
+            // 超过八组 / 压缩没有省略任何组
+            "1:2:3:4:5:6:7:8:9", "1:2:3:4:5:6:7:8:9:10", "1:2:3:4:5:6:7::8", "1:2:3:4:5:6:7:8::",
+            // 非法十六进制 / 超 4 位组
+            "gggg::1", "2001:db8::zz", "12345::1", "2001:db8::1g",
+            // 空地址段与错误冒号组合
+            ":", ":::", "1:::2", ":1::2", "1::2:", ":1:2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8:",
+            "1:2:3:4:5:6:7", "1::2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8::9",
+            // IPv4-mapped/embedded 非法：地址越界、段数错、非末段、前导零、尾随压缩
+            "::ffff:192.0.2.256", "::ffff:192.0.2", "::ffff:192.0.2.1.5", "192.0.2.1::",
+            "1.2.3.4:1:2:3:4:5:6:7", "::ffff:192.168.001.1", "1:2:3:4:5:6:7:8:192.0.2.1",
+            // 非 IPv6 字符/空
+            "", "example.com", "fe80::1%eth0"
+        )
+        for (addr in invalid) {
+            assertFalse("IPv6 literal should be invalid: $addr", ResolveUrlValidator.isValidIpv6Literal(addr))
+        }
+        // 非法端口/尾随字符在加入真正 IPv6 语法校验后仍拒绝
+        for (v in listOf("http://[2001:db8::1]:0/a", "http://[2001:db8::1]:65536/a", "http://[2001:db8::1]:80x/a", "http://[2001:db8::1]junk", "http://[1::2::3]:80/a")) {
+            assertFalse("should reject $v", ResolveUrlValidator.validate(v).valid)
+        }
+        // 解析器不做 DNS：随机不存在但语法合法的 IPv6 仍直接通过
+        assertTrue(ResolveUrlValidator.isValidIpv6Literal("2001:db8:ffff:ffff:ffff:ffff:ffff:fffe"))
+        assertTrue(ResolveUrlValidator.validate("https://[2001:db8:ffff:ffff:ffff:ffff:ffff:fffe]:443/x").valid)
+    }
 }

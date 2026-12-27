@@ -121,6 +121,7 @@ object Telemetry {
     }
 
     /** 将一次 ContentResolver.call 的结果分成 accepted / rejected / retryable 三类。 */
+    @Suppress("DEPRECATION")
     private fun deliver(ctx: Context, payload: String): ReportOutcome {
         val result: android.os.Bundle? = try {
             ctx.contentResolver.call(Uri.parse("content://com.bt7274.config"), "report", payload, null)
@@ -132,9 +133,20 @@ object Telemetry {
             return ReportOutcome.RETRYABLE
         }
         if (result == null) return ReportOutcome.RETRYABLE
-        val status = try { if (result.containsKey(ReportProtocol.KEY_STATUS)) result.getString(ReportProtocol.KEY_STATUS) else null } catch (_: Throwable) { null }
-        val ok = try { if (result.containsKey(ReportProtocol.KEY_OK)) result.getBoolean(ReportProtocol.KEY_OK) else null } catch (_: Throwable) { null }
-        return ReportProtocol.classify(status, ok)
+        // 注意：只有 Bundle 根本不包含 status key 才允许旧 Provider 的 ok 兼容。
+        // status 存在但类型错误（如 Int/Boolean/Parcelable）或值为 null，必须 RETRYABLE，不能被 ok=true 误判成 ACCEPTED。
+        val statusPresent = try { result.containsKey(ReportProtocol.KEY_STATUS) } catch (_: Throwable) { true }
+        val rawStatus: Any? = if (statusPresent) {
+            try { result.get(ReportProtocol.KEY_STATUS) } catch (_: Throwable) { null }
+        } else null
+        val statusValue = rawStatus as? String
+        val statusTypeOk = rawStatus is String
+        val ok: Boolean? = try {
+            if (result.containsKey(ReportProtocol.KEY_OK)) result.get(ReportProtocol.KEY_OK) as? Boolean else null
+        } catch (_: Throwable) {
+            null
+        }
+        return ReportProtocol.classifyBundleFields(statusPresent, statusValue, statusTypeOk, ok)
     }
 
     private fun reportHook(moduleId: String, tag: String, procName: String, status: String, message: String) {

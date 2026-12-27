@@ -39,4 +39,30 @@ class ReportProtocolTest {
         assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classify(ReportProtocol.STATUS_RETRY, false))
         assertEquals(ReportOutcome.REJECTED, ReportProtocol.classify(ReportProtocol.STATUS_REJECTED, false))
     }
+
+    @Test fun bundleStatusKeyPresentWithWrongTypeIsRetryableEvenWhenOkTrue() {
+        // 模拟 Bundle status 存的是 Int/Boolean/Parcelable：类型不对，statusValue 不可用
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(statusPresent = true, statusValue = null, statusTypeOk = false, ok = true))
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(statusPresent = true, statusValue = null, statusTypeOk = false, ok = false))
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(statusPresent = true, statusValue = null, statusTypeOk = false, ok = null))
+    }
+
+    @Test fun bundleStatusKeyPresentWithNullValueIsRetryableEvenWhenOkTrue() {
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(statusPresent = true, statusValue = null, statusTypeOk = true, ok = true))
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(statusPresent = true, statusValue = null, statusTypeOk = true, ok = false))
+    }
+
+    @Test fun bundleStatusAbsentOnlyThenLegacyOkFallbackAndExplicitStatusesUnchanged() {
+        // key 根本不存在才走 ok 兼容
+        assertEquals(ReportOutcome.ACCEPTED, ReportProtocol.classifyBundleFields(statusPresent = false, statusValue = null, statusTypeOk = true, ok = true))
+        assertEquals(ReportOutcome.REJECTED, ReportProtocol.classifyBundleFields(statusPresent = false, statusValue = null, statusTypeOk = true, ok = false))
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(statusPresent = false, statusValue = null, statusTypeOk = true, ok = null))
+        // 正常三态保持（即使 ok 与之冲突也以 status 为准）
+        assertEquals(ReportOutcome.ACCEPTED, ReportProtocol.classifyBundleFields(true, "accepted", true, false))
+        assertEquals(ReportOutcome.REJECTED, ReportProtocol.classifyBundleFields(true, "rejected", true, true))
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(true, "retry", true, true))
+        // 未知非空 status 继续 RETRYABLE
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(true, "unknown_status", true, true))
+        assertEquals(ReportOutcome.RETRYABLE, ReportProtocol.classifyBundleFields(true, "", true, true))
+    }
 }

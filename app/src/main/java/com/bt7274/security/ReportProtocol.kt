@@ -33,6 +33,16 @@ object ReportProtocol {
         }
     }
 
+    /**
+     * Bundle 字段级分类：只有 key 根本不存在（statusPresent=false）才允许走旧 Provider 的 ok 兼容。
+     * status key 存在但类型错误（statusTypeOk=false）或值为 null → 一律 RETRYABLE，绝不能借 ok=true 当成 ACCEPTED。
+     */
+    fun classifyBundleFields(statusPresent: Boolean, statusValue: String?, statusTypeOk: Boolean, ok: Boolean?): ReportOutcome {
+        if (!statusPresent) return classify(null, ok)
+        if (!statusTypeOk || statusValue == null) return ReportOutcome.RETRYABLE
+        return classify(statusValue, ok)
+    }
+
     /** Provider 收到校验失败时：仅时间窗口类失败（validator.retryable）返回 RETRYABLE，其余结构/安全失败 REJECTED。 */
     fun rejectionOutcome(retryable: Boolean): ReportOutcome =
         if (retryable) ReportOutcome.RETRYABLE else ReportOutcome.REJECTED
