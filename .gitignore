@@ -1,0 +1,38 @@
+# --- Gradle ---
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# --- 本地产物 / 离线流水线输出（发布走 GitHub Releases，不提交 APK 到源码树）---
+build_out/
+build_manual/
+stub-out/
+*.idsig
+*.apk
+*.ap_
+*.dex
+*.class
+
+# --- 编译期 jar 由 stub-src 生成，不入库 ---
+app/libs/*.jar
+
+# --- IDE ---
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- 本地分析/逆向工作区（含 TIM/QQ 反编译产物与日志，禁止入库）---
+analysis/
+work/
+scripts/
+*.log
+*.logcat
+*.zstd
