@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Process
+import com.bt7274.security.ReportOutcome
+import com.bt7274.security.ReportProtocol
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
@@ -99,20 +101,39 @@ object Telemetry {
             executor.execute {
                 while (true) {
                     val payload = queue.poll() ?: break
-                    val delivered = try {
-                        ctx.contentResolver.call(Uri.parse("content://com.bt7274.config"), "report", payload, null) != null
-                    } catch (_: Throwable) {
-                        false
-                    }
-                    if (!delivered) {
-                        // 面板 App 被 force-stop / Provider 暂不可用：保留本条，下一次心跳或 LinkRouter.flush 重试，避免丢快照
-                        if (queue.size < 400) queue.add(payload)
-                        break
+                    when (deliver(ctx, payload)) {
+                        ReportOutcome.ACCEPTED -> continue
+                        ReportOutcome.REJECTED -> {
+                            // Provider 明确拒绝（非法 payload/被安全策略拒绝等）：丢弃 poison pill，不重排、不误判成功。
+                            continue
+                        }
+                        ReportOutcome.RETRYABLE -> {
+                            // Provider 暂不可用/限流/进程被杀：保留本条，下一次心跳或 LinkRouter.flush 重试，避免丢快照。
+                            if (queue.size < 400) queue.add(payload)
+                            break
+                        }
                     }
                 }
             }
         } catch (_: Throwable) {
         }
+    }
+
+    /** 将一次 ContentResolver.call 的结果分成 accepted / rejected / retryable 三类。 */
+    private fun deliver(ctx: Context, payload: String): ReportOutcome {
+        val result: android.os.Bundle? = try {
+            ctx.contentResolver.call(Uri.parse("content://com.bt7274.config"), "report", payload, null)
+        } catch (_: SecurityException) {
+            // Provider 认证失败或主动拒绝：不可重试，避免死循环；正常 TIM 进程不会触发。
+            return ReportOutcome.REJECTED
+        } catch (_: Throwable) {
+            // Provider 未运行/被 force-stop/DeadObjectException 等：可重试。
+            return ReportOutcome.RETRYABLE
+        }
+        if (result == null) return ReportOutcome.RETRYABLE
+        val status = try { if (result.containsKey(ReportProtocol.KEY_STATUS)) result.getString(ReportProtocol.KEY_STATUS) else null } catch (_: Throwable) { null }
+        val ok = try { if (result.containsKey(ReportProtocol.KEY_OK)) result.getBoolean(ReportProtocol.KEY_OK) else null } catch (_: Throwable) { null }
+        return ReportProtocol.classify(status, ok)
     }
 
     private fun reportHook(moduleId: String, tag: String, procName: String, status: String, message: String) {
