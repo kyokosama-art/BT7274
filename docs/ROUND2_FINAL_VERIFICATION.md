@@ -1,7 +1,7 @@
 # Round 2 最终修正验证（P1 ReportProtocol / P1 时钟跳变 / P2 IPv6 authority）
 
-状态：**Round 2 最终修正 + 第二轮审查两项修正完成，已暂停，未进入 Round 3**。
-基线：`main` `797511d` → Round 2 首版 `e221a68` → 第一轮最终修正 `2edf53c` → 验证文档 `a785991` → **第二轮审查修正（最终代码提交）`8fbbc9a`**（分支 `round2/config-provider-security`）。本文件为最新验证记录（文档更新提交后最终 HEAD 以 `git log -1` 为准）。
+状态：**Round 2 最终修正 + 第二轮审查两项修正 + ASCII 严格数字判断完成，已暂停，未进入 Round 3**。
+基线：`main` `797511d` → Round 2 首版 `e221a68` → 第一轮最终修正 `2edf53c` → 验证文档 `a785991` → 第二轮审查修正 `8fbbc9a` → 验证文档 `d6fe372` → **ASCII 严格数字判断（最终代码提交）`b189e9b`**（分支 `round2/config-provider-security`）。本文件为最新验证记录（文档更新提交后最终 HEAD 以 `git log -1` 为准）。
 约束遵守：未修改 Hook 条件/注册顺序、Config key/默认值、备份格式、RuleEngine、UI、TIM APK；未改现有 Provider 合法调用路径；**未生成新版本 APK**（`work/round2/bt7274-5.2.0-round2.apk` 仍是 13:17 的首版构建）；未推送远端；未进入 Round 3。
 第二轮审查修正严格限定两处：`Telemetry.kt` 的 Bundle `status` 类型/存在性处理（配套纯函数 `ReportProtocol.classifyBundleFields`）与 `ResolveUrlValidator.kt` 的真正 IPv6 字面量语法验证；未改 Provider 身份认证、Payload 字段协议、时间跳变策略、限频阈值、Hook/Config/RuleEngine/UI/TIM APK。
 
@@ -102,7 +102,7 @@
   - `]` 右侧 **只允许空字符串或 `:` + 合法端口**；`validPort()` 要求非空、1–5 位数字、值 1..65535；`:0`、`:65536`、`:abc`、`:80x`、`:80:90`、`:` 空端口、`[::1]x`、`[::1]garbage`、`[::1]]`、`[::1][:80]`、`[[::1]]`、`[::1] :80` 全部拒绝；
   - 非方括号形式出现任何 `[`/`]` 一律 `invalid_bracket`（`::1]`、`example.com]`、`example[::1]`、未闭合 `[::1`）。
 - **IPv6 字面量语法层**（`isValidIpv6Literal`）：
-  - 仅允许十六进制字符/冒号/IPv4 点号；非 IPv6 字符（`g`、`z`、`%` zone、空格、空串等）直接拒绝；
+  - 仅允许 ASCII 十六进制字符/冒号/IPv4 点号；**数字判断统一使用 `isAsciiDigit()`（仅 `'0'..'9'`），不使用会接受 Unicode Nd 的 `Char.isDigit()`**；非 IPv6 字符（`g`、`z`、`%` zone、空格、空串、阿拉伯-印度数字/扩展阿拉伯-印度数字/天城文数字/全角数字等）直接拒绝；IPv4 段与端口校验同样使用 ASCII 严格判断；
   - 只允许最多一个 `::` 压缩标记；多个 `::`（`1::2::3`、`2001:db8::1::2`、`::1::`）与 `:::` 等拒绝；
   - 无压缩时必须恰好 8 组；有压缩时显式组数必须 ≤ 7（`::` 至少压缩一组）；超过 8 组、压缩但未省组（`1:2:3:4:5:6:7::8`、`1:2:3:4:5:6:7:8::`）拒绝；
   - 每组 1–4 位十六进制；空组、单冒号开头/结尾、错误冒号组合（`:`、`:::`、`1:::2`、`:1::2`、`1::2:`、`1:2:3:4:5:6:7` 等）拒绝；
@@ -110,7 +110,7 @@
 - **合法样例**：`::`、`::1`、`1::`、`2001:db8::1`、`fe80::`、`2001:0db8:0000:0000:0000:ff00:0042:8329`、`1:2:3:4:5:6:7:8`、`::ffff:192.0.2.128`、`::ffff:0:192.0.2.128`、`2001:db8::192.0.2.1`、`1:2:3:4:5:6:192.0.2.1`、大写十六进制；URL 形式 `http://[::1]`、`http://[::1]:80/a`、`https://[2001:db8::1]:443/x?q=1`、`http://[::ffff:192.0.2.1]:65535/a`、`https://user@[::1]:8443/a` 继续接受。
 - **无 DNS 验证**：测试包含语法合法但现实中不需要解析的地址 `2001:db8:ffff:ffff:ffff:ffff:ffff:fffe`，`isValidIpv6Literal` 与 URL 校验均直接通过，不依赖网络。
 
-测试证据（`ResolveUrlValidatorTest` 由 6 增至 8 用例全过）：新增 `ipv6LiteralAcceptsCompressedFullAndIpv4MappedForms`、`ipv6LiteralRejectsMultipleCompressionOverflowBadHexAndColonCombos`；旧有 IPv4/https/边界长度/控制字符/非法端口/括号/尾随字符用例保留。
+测试证据（`ResolveUrlValidatorTest` 由 6 增至 **9 用例**全过）：`ipv6LiteralAcceptsCompressedFullAndIpv4MappedForms`、`ipv6LiteralRejectsMultipleCompressionOverflowBadHexAndColonCombos`、**`rejectsUnicodeDecimalDigitsInIpv6Ipv4MappedAndPorts`**（`U+0660/U+06F0/U+0966/U+FF10` 在 IPv6 组、IPv4-mapped 末段、端口位置全部拒绝；同位置 ASCII 数字仍接受）；旧有 IPv4/https/边界长度/控制字符/非法端口/括号/尾随字符用例保留。
 
 ## 4. 本轮逐文件 diff（相对 `e221a68`）
 
@@ -121,10 +121,10 @@
 | `app/src/main/java/com/bt7274/ConfigProvider.kt` | 导入 `SystemClock`、`ReportOutcome`；`nowWall` 只做 payload 校验，`nowElapsed=SystemClock.elapsedRealtime()` 只做 rate limiter；retryable 校验失败经 `ReportProtocol.rejectionOutcome` 映射 `retryBundle`（不再 rejected） |
 | `app/src/main/java/com/bt7274/Telemetry.kt` | RETRYABLE 注释补充时钟跳变说明；第二轮 `deliver()` 改为 `containsKey + Bundle.get` 原始类型检查，类型错误/存在但 null 不再进入 ok 兼容，转由 `classifyBundleFields` 分类；正常 accepted/rejected/retry 行为不变 |
 | `app/src/main/java/com/bt7274/security/ReportRateLimiter.kt` | 参数/文档改为单调时钟语义 `nowElapsedMillis`；逻辑仍是单调滑动窗口（未改限值） |
-| `app/src/main/java/com/bt7274/security/ResolveUrlValidator.kt` | IPv6 方括号/右侧端口/尾随字符严格校验；`validPort()` 共用；第二轮新增真正的纯 Kotlin IPv6 字面量语法解析 `isValidIpv6Literal`/`countIpv6Groups`/`isValidIpv4`（无 DNS） |
+| `app/src/main/java/com/bt7274/security/ResolveUrlValidator.kt` | IPv6 方括号/右侧端口/尾随字符严格校验；`validPort()` 共用；真正的纯 Kotlin IPv6 字面量语法解析 `isValidIpv6Literal`/`countIpv6Groups`/`isValidIpv4`（无 DNS）；**数字判断全部改为 ASCII 严格 `isAsciiDigit()`，拒绝 Unicode 数字** |
 | `app/src/test/java/com/bt7274/security/ReportProtocolTest.kt` | 更新旧 unknown+false 期望；新增 unknown non-null + true/false、rejectionOutcome、Bundle 字段错误类型/null/缺失 key 三组测试（共 8 用例） |
 | `app/src/test/java/com/bt7274/security/TelemetryPayloadValidatorTest.kt` | 断言 future/stale 的 `retryable=true`；结构错误 `retryable=false` |
-| `app/src/test/java/com/bt7274/security/ResolveUrlValidatorTest.kt` | 新增 IPv6 权威端口/括号/尾随字符 + 第二轮压缩/完整/IPv4-mapped/多压缩/超 8 组/非法 hex/空段/非法 IPv4 测试（共 8 用例） |
+| `app/src/test/java/com/bt7274/security/ResolveUrlValidatorTest.kt` | 新增 IPv6 权威端口/括号/尾随字符 + 压缩/完整/IPv4-mapped/多压缩/超 8 组/非法 hex/空段/非法 IPv4 + **Unicode 数字（Arabic-Indic/Extended Arabic-Indic/Devanagari/Fullwidth）拒绝测试**（共 9 用例） |
 | `app/src/test/java/com/bt7274/security/ClockJumpHandlingTest.kt` | 新增时钟跳变/限频单调时钟/边界 5 用例 |
 
 **未修改**：Hook 条件/顺序、Config key/默认值、备份格式、RuleEngine、UI、TIM APK、Manifest、版本号、Provider 合法调用返回结构；`Chat/Telemetry` 事件/心跳/快照 JSON 字段与协议不变。
@@ -136,7 +136,7 @@
 GRADLE_USER_HOME=work/gradle_clean JAVA_HOME=C:\tools\jdk\jdk-17.0.21.1+2 ANDROID_HOME=C:\tools\android-sdk \
 gradle.bat -p work/ui2_stage2/bt7274-ui20 --offline --no-daemon --console=plain :app:testReleaseUnitTest
 ```
-结果：**BUILD SUCCESSFUL in 12s**（23 actionable tasks），日志 `work/round2/final_fix2_test.log`。
+结果：**BUILD SUCCESSFUL in 13s**（23 actionable tasks），日志 `work/round2/final_fix3_test.log`。
 
 | 测试类 | 用例数 | 失败 | 错误 | 跳过 |
 |---|---:|---:|---:|---:|
@@ -144,23 +144,24 @@ gradle.bat -p work/ui2_stage2/bt7274-ui20 --offline --no-daemon --console=plain 
 | `ProviderAccessPolicyTest` | 12 | 0 | 0 | 0 |
 | `ReportProtocolTest` | 8 | 0 | 0 | 0 |
 | `ReportRateLimiterTest` | 3 | 0 | 0 | 0 |
-| `ResolveUrlValidatorTest` | 8 | 0 | 0 | 0 |
+| `ResolveUrlValidatorTest` | 9 | 0 | 0 | 0 |
 | `TelemetryPayloadValidatorTest` | 10 | 0 | 0 | 0 |
-| **TOTAL** | **46** | **0** | **0** | **0** |
+| **TOTAL** | **47** | **0** | **0** | **0** |
 
-测试结果源：`app/build/test-results/testReleaseUnitTest/TEST-com.bt7274.security.*.xml`；用例名清单见 `work/round2/final_unit_tests.txt`（已按 46 项最新结果重生成）。测试任务编译了主源码但未调用 `assembleRelease`，未生成新 APK（`work/round2/bt7274-5.2.0-round2.apk` 修改时间保持 13:17:01、大小 1,379,712 B 不变）。
+测试结果源：`app/build/test-results/testReleaseUnitTest/TEST-com.bt7274.security.*.xml`；用例名清单见 `work/round2/final_unit_tests.txt`（已按 47 项最新结果重生成）。测试任务编译了主源码但未调用 `assembleRelease`，未生成新 APK（`work/round2/bt7274-5.2.0-round2.apk` 修改时间保持 13:17:01、大小 1,379,712 B 不变）。
 
 ## 6. 提交与工作区
 
-- 基线 `797511d`；Round 2 首版 `e221a68`；第一轮最终修正 `2edf53c`；验证文档 `a785991`；第二轮审查修正（最终代码提交）**`8fbbc9a`**（`Round 2 final review fixes: strict Bundle status type handling and real IPv6 literal validation`）。
+- 基线 `797511d`；Round 2 首版 `e221a68`；第一轮最终修正 `2edf53c`；验证文档 `a785991`；第二轮审查修正 `8fbbc9a`；验证文档 `d6fe372`；**ASCII 严格数字判断（最新代码提交）`b189e9b`**（`Round 2: reject Unicode digits in IPv6/IPv4/port literals with ASCII-only checks`）。
 - 分支：`round2/config-provider-security`；本验证文档最新更新随后单独提交到同一分支（最终 HEAD 以 `git log -1` 为准）；未 push 远端。
 - 交付 diff：`work/round2/round2-final.patch` = `git diff main..HEAD`（包含完整 Round 2 + 最终修正）。
 
 ## 7. 回滚方案（本轮修正）
 
+- 仅回退 ASCII 严格数字判断：`git revert b189e9b`（回到 `d6fe372` 状态）。
 - 仅回退第二轮审查修正：`git revert 8fbbc9a`（回到 `a785991`/第一轮最终修正代码 `2edf53c` 状态）。
 - 仅回退时钟/IPv6/ReportProtocol 第一轮最终修正：`git revert 2edf53c`（回到 Round 2 首版 `e221a68`）或 checkout 对应文件。
-- 完全回退 Round 2：`git checkout main`（`797511d`）或按 `2edf53c`、`8fbbc9a` 顺序 revert；无需数据迁移/prefs 清理（本轮无存储 schema/配置 key/默认值变更）。
+- 完全回退 Round 2：`git checkout main`（`797511d`）或按 `2edf53c`、`8fbbc9a`、`b189e9b` 顺序 revert；无需数据迁移/prefs 清理（本轮无存储 schema/配置 key/默认值变更）。
 - 未生成新 APK，无需设备回退操作；设备当前仍安装 Round 2 首版 APK（e221a68 逻辑），本轮时钟/状态/IPv6 修正未打包到 APK。
 
 ## 8. Android 8–11（API 26–27）尚未验证的兼容范围说明
