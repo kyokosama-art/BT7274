@@ -51,7 +51,7 @@ object ResolveUrlValidator {
     }
 
     private fun validPort(portText: String): Boolean {
-        if (portText.isEmpty() || portText.length > 5 || portText.any { !it.isDigit() }) return false
+        if (portText.isEmpty() || portText.length > 5 || portText.any { !isAsciiDigit(it) }) return false
         val port = portText.toIntOrNull() ?: return false
         return port in 1..65535
     }
@@ -64,7 +64,7 @@ object ResolveUrlValidator {
     fun isValidIpv6Literal(address: String): Boolean {
         if (address.isEmpty()) return false
         // 仅允许十六进制、冒号和 IPv4 点号；其他字符（含 zone %、空格）直接拒绝。
-        if (address.any { !(it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.') }) return false
+        if (address.any { !(isAsciiDigit(it) || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.') }) return false
         val firstCompression = address.indexOf("::")
         val hasCompression = firstCompression >= 0
         if (hasCompression && firstCompression != address.lastIndexOf("::")) return false // 多个 "::" 或 ":::"
@@ -104,7 +104,7 @@ object ResolveUrlValidator {
                 if (!isValidIpv4(g)) return -1
                 count += 2
             } else {
-                if (g.length > 4 || g.any { !(it.isDigit() || it in 'a'..'f' || it in 'A'..'F') }) return -1
+                if (g.length > 4 || g.any { !(isAsciiDigit(it) || it in 'a'..'f' || it in 'A'..'F') }) return -1
                 count += 1
             }
             if (count > 8) return -1
@@ -116,11 +116,14 @@ object ResolveUrlValidator {
         val parts = s.split('.')
         if (parts.size != 4) return false
         for (p in parts) {
-            if (p.isEmpty() || p.length > 3 || p.any { !it.isDigit() }) return false
+            if (p.isEmpty() || p.length > 3 || p.any { !isAsciiDigit(it) }) return false
             if (p.length > 1 && p[0] == '0') return false // 避免八进制歧义
             val v = p.toIntOrNull() ?: return false
             if (v !in 0..255) return false
         }
         return true
     }
+
+    /** 只承认 ASCII 0-9；Char.isDigit() 会接受阿拉伯-印度数字/全角数字等 Unicode Nd 字符，不能用于 URI 字面量。 */
+    private fun isAsciiDigit(c: Char): Boolean = c in '0'..'9'
 }

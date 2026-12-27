@@ -91,4 +91,23 @@ class ResolveUrlValidatorTest {
         assertTrue(ResolveUrlValidator.isValidIpv6Literal("2001:db8:ffff:ffff:ffff:ffff:ffff:fffe"))
         assertTrue(ResolveUrlValidator.validate("https://[2001:db8:ffff:ffff:ffff:ffff:ffff:fffe]:443/x").valid)
     }
+
+    @Test fun rejectsUnicodeDecimalDigitsInIpv6Ipv4MappedAndPorts() {
+        // 这些字符 Char.isDigit() 都返回 true，但不是 ASCII 0-9，不能通过 URI 数字/十六进制字面量校验。
+        val unicodeDigits = listOf('\u0660', '\u06F0', '\u0966', '\uFF10') // Arabic-Indic 0、Extended Arabic-Indic 0、Devanagari 0、Fullwidth 0
+        for (d in unicodeDigits) {
+            val hexGroup = "::${d}${d}${d}${d}"
+            assertFalse("Unicode digit IPv6 group must be rejected: U+%04X".format(d.code), ResolveUrlValidator.isValidIpv6Literal(hexGroup))
+            assertFalse("URL with Unicode digit IPv6 must be rejected: U+%04X".format(d.code), ResolveUrlValidator.validate("http://[$hexGroup]/a").valid)
+            val mapped = "::ffff:192.0.2.$d"
+            assertFalse("Unicode digit IPv4-mapped must be rejected: U+%04X".format(d.code), ResolveUrlValidator.isValidIpv6Literal(mapped))
+            assertFalse("URL with Unicode digit IPv4-mapped must be rejected: U+%04X".format(d.code), ResolveUrlValidator.validate("http://[$mapped]/a").valid)
+            assertFalse("Unicode digit port must be rejected: U+%04X".format(d.code), ResolveUrlValidator.validate("http://[::1]:${d}80/a").valid)
+        }
+        assertFalse(ResolveUrlValidator.isValidIpv6Literal("2001:db8::\uFF11"))
+        assertFalse(ResolveUrlValidator.isValidIpv6Literal("::ffff:192.0.2.\u0661"))
+        // 同一位置的 ASCII 数字仍必须正常通过
+        assertTrue(ResolveUrlValidator.isValidIpv6Literal("::0000"))
+        assertTrue(ResolveUrlValidator.validate("http://[::1]:8080/a").valid)
+    }
 }
