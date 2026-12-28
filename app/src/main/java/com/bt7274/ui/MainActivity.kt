@@ -64,6 +64,10 @@ class MainActivity : Activity() {
     private lateinit var pageHost: FrameLayout
     private lateinit var appBar: View
     private var selectedDestination = 0
+    private val bottomNavIcons = listOf("ic_home", "ic_apps", "ic_link", "ic_bug", "ic_settings")
+    private val bottomNavIconsSelected = listOf(
+        "ic_home_filled", "ic_apps_filled", "ic_link_filled", "ic_bug_filled", "ic_settings_filled"
+    )
     private lateinit var navigationBar: LinearLayout
     private lateinit var featureListContainer: LinearLayout
     private var featureSearchField: EditText? = null
@@ -383,7 +387,6 @@ class MainActivity : Activity() {
         background = rounded(withAlpha(surface, 0.94f), dp(UiTokens.Radius.prominent), withAlpha(outline, 0.55f))
         elevation = dpf(UiTokens.Elevation.raised)
         val labels = listOf("首页", "功能", "规则", "日志", "设置")
-        val icons = listOf("ic_home", "ic_apps", "ic_link", "ic_bug", "ic_settings")
         labels.forEachIndexed { index, label ->
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -391,7 +394,8 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setPadding(dp(4), dp(5), dp(4), dp(5))
-                addView(iconImage(icons[index], dp(UiTokens.Size.icon), if (index == selectedDestination) primary else textSub))
+                val iconName = if (index == selectedDestination) bottomNavIconsSelected[index] else bottomNavIcons[index]
+                addView(iconImage(iconName, dp(UiTokens.Size.icon), if (index == selectedDestination) primary else textSub))
                 addView(TextView(this@MainActivity).apply {
                     text = label
                     textSize = 11f
@@ -412,6 +416,9 @@ class MainActivity : Activity() {
             val selected = i == selectedDestination
             val icon = item.getChildAt(0) as? ImageView
             val label = item.getChildAt(1) as? TextView
+            val iconName = if (selected) bottomNavIconsSelected[i] else bottomNavIcons[i]
+            val iconRes = resources.getIdentifier(iconName, "drawable", packageName)
+            if (iconRes != 0) icon?.setImageResource(iconRes)
             icon?.setColorFilter(if (selected) primary else textSub)
             label?.setTextColor(if (selected) primary else textSub)
             label?.typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)

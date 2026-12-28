@@ -8,7 +8,7 @@
 | 编号 | 项目 | 命令/入口 | 通过标准 | 当前状态 |
 |---|---|---|---|---|
 | A1 | JVM 单元测试 | `./gradlew :app:testReleaseUnitTest --rerun-tasks` | 全部 tests/failures/errors/skipped 为 0；总数与 CI `EXPECTED_JVM_TESTS` 一致（当前 97） | 本地通过（97/0/0/0） |
-| A2 | Release Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL，0 errors；warnings 对照质量基线 | 本地通过（0 errors / 178 warnings） |
+| A2 | Release Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL，0 errors；warnings 对照质量基线 | 本地通过（0 errors / 184 warnings） |
 | A3 | Release 构建 | `./gradlew :app:assembleRelease` | 生成 `app-release-unsigned.apk`；大小/包名/版本检查通过 | 本地通过 |
 | A4 | 未签名验证 | CI `apksigner verify` 预期失败 `DOES NOT VERIFY` | 仅验证 CI unsigned 产物；不是发布签名验证 | 本地脚本逻辑已读；Hosted 未验证 |
 | A5 | 安全协议回归 | `com.bt7274.security.*` 测试（49 项） | Round 2 身份/Payload/三态/时钟/URL/限频全部通过 | 本地通过 |

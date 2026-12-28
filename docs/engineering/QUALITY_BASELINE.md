@@ -42,11 +42,11 @@
 ## 3. Lint 与静态检查
 
 - 执行：`./gradlew :app:lintRelease`
-- 结果：**BUILD SUCCESSFUL；0 errors，178 warnings**。
+- 结果：**BUILD SUCCESSFUL；0 errors，184 warnings**。
 - 已关闭的唯一 error：`QueryAllPackagesPermission`。
   - 处理：`AndroidManifest.xml` 保留 `QUERY_ALL_PACKAGES`，仅在权限节点加 `tools:ignore="QueryAllPackagesPermission"`，并附注释说明 LinkRouter 需要解析用户自定义的任意目标包名，无法用静态 `<queries>` 穷举。
   - 审计依据：只做了定向抑制，没有删除权限或扩大/缩小安全边界。
-- 剩余 178 warnings 为基线技术债，按问题类别分布（`lint-results-release.txt`）：
+- 剩余 184 warnings 为基线技术债，按问题类别分布（`lint-results-release.txt`）：
   - 大量 `SetTextI18n`（MainActivity 动态文本拼接）、`UnusedResources`、`ApplySharedPref`、`DiscouragedApi`/`PrivateApi`、图标/资源兼容等。
   - 其中 `SetWorldReadable`、`DiscouragedPrivateApi`、`PrivateApi`、`ExportedContentProvider` 属于 Round 2 已知/已评审的兼容性与安全边界，不为了清零警告贸然修改行为。
 - 静态检查：当前 Gradle 工程未配置 ktlint/detekt/spotless；本轮未引入额外依赖，避免为了检查数量增加供应链风险。后续可将 ktlint/detekt 作为独立门禁评估。
@@ -77,14 +77,14 @@
 - 发现并修复 Android 17 / LSPosed 新管理器偏好重定向：TIM 内的 `XSharedPreferences` 读到旧路径，实际按默认 38/44 安装，用户开启的 `disableBigEmoji`/`noSeqHint`/`exactUnreadCount` 均未生效。
 - 修复提交 `a49284a`：ConfigProvider 新增受同一认证策略保护的只读 `config` 方法；`HookEntry` 在 `Application.attachBaseContext` 后先同步完整布尔快照再安装 Hook。真机日志确认 main/MSF/video `providerConfig=true`，快照 41/44，三个开关均为 true。
 - 真机结果：`disable_big_emoji`/`no_seq_hint`/`exact_unread_count` INSTALLED；`exact_unread_count` 上报 ACTIVE，TIM 首页会话徽标显示 `1356`、`561`、`835` 等完整整数，`hideTabUnread=true` 时底栏仍隐藏；`no_seq_hint` 的真实 status=3 场景由用户自行测试确认（代理不再复测，代理侧保留安装证据）。
-- 测试/构建复核：97 JVM tests 全过；lintRelease 0 errors / 178 warnings；Release unsigned 构建成功。
+- 测试/构建复核：97 JVM tests 全过；lintRelease 0 errors / 184 warnings；Release unsigned 构建成功。
 
 ## 5. 已知技术债务
 
 1. `MainActivity.kt` 仍为约 5,100 行单体；本阶段只做小范围 UI 文案/更新流程改动，不做整体重写。
 2. 36 个 Hook 仅 `DisableBigEmojiHook`/`NoSeqHintHook`/`ExactUnreadCountHook` 接入了 `markResolved`/命中上报；其中代理真机 `exact_unread_count` 已 ACTIVE，`no_seq_hint` 在代理侧为 INSTALLED（真实 status=3 由用户自行验证）；其余 Hook 尚未逐一接入。遥测状态白名单已严格扩展 ACTIVE/DEGRADED/UNSUPPORTED，面板对仅有 INSTALLED 的模块仍显示“已安装（未确认命中）”。
 3. Updater 旧 Release 若没有 SHA-256 digest/校验和附件会被安全策略拒绝自动更新；发布流程必须提供 `SHA256SUMS`/`<apk>.sha256` 或 GitHub asset digest。
-4. Lint 178 warnings 未清零；本阶段仅消除 error 并锁定基线。
+4. Lint 184 warnings 未清零；本阶段仅消除 error 并锁定基线。
 5. `makeWorldReadable()` / 反射路径兼容性仍需按审计建议在 Android 8–17 矩阵验证后另行收敛；本轮未删除。
 6. 已在 Android 17 做部分真机验证（见上）；仍无自动化 UI/性能测试，Android 8–16、Updater 真机与多 ROM 仍未验证。Android 17 上若 BT7274 安装/更新后从未启动，Provider 会处于 stopped，TIM 首次重启得到 `Unknown authority` 并回落旧路径/默认值；打开一次 App 后恢复同步。
 7. `docs/DEVELOPMENT.md`、`docs/PUBLISHING.md` 等旧文档仍有历史版本/架构漂移；新工程文档与本文件为准，后续按阶段整理。

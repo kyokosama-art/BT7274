@@ -9,13 +9,13 @@
 - 分支：`round3/engineering-excellence`
 - 应用：`com.bt7274`，5.2.0 / 38，minSdk 26，compileSdk 35，targetSdk 34。
 - Release unsigned APK：`app/build/outputs/apk/release/app-release-unsigned.apk`
-- 大小：1,399,573 字节（含 TDesign Icons 替换）
-- SHA-256：`8E79A265935D45C2ED0F4ED5E3309B0F54EC42FC9A50D97A040706C45FD5A02B`
+- 大小：1,402,965 字节（含 TDesign Icons 替换与选中/未选中状态）
+- SHA-256：`3136EDF062A892185BE3C2431ED69C35972CCC5665BFE9B84A848E88450B736E`
   - aapt：`package='com.bt7274' versionCode='38' versionName='5.2.0'`，minSdk 26，targetSdk 34
   - `apksigner verify`：按预期失败（`DOES NOT VERIFY`，无 MANIFEST.MF），确认是 unsigned 验证包
 - 同签名测试 APK（当前 TDesign Icons 构建）：`work/round3/flagship_release_signed_tdesign.apk`（仓库外测试产物）
-- 大小：1,416,576 字节
-- SHA-256：`3483E714FB8D6DE25A787387E182AE9125A67B7C24123B522EB3F20830EBAFF6`
+- 大小：1,420,952 字节
+- SHA-256：`26CF99B00FD1EE2F54421351DC3B06B3A614B42934FF48B1ADA5FA494C00BDC0`
   - 单签名者 `CN=kyokosama, OU=BT7274, O=kyokosama, C=CN`，证书 SHA-256 `9ac4b32d1b4d3dc93d822767d5ed9c5aee9bfc61e1aab49fc92f608043899498`
   - `apksigner verify`：Verifies；v1=false，v2=true，v3=true，单签名者
 
@@ -34,7 +34,7 @@
 
 ### 阶段 A：工程质量与 CI —— 本地与 GitHub Hosted Runner 均通过
 
-- 修复 `lintRelease` 唯一 error（`QueryAllPackagesPermission` 定向抑制），本地 `lintRelease` BUILD SUCCESSFUL：**0 errors / 178 warnings**。
+- 修复 `lintRelease` 唯一 error（`QueryAllPackagesPermission` 定向抑制），本地 `lintRelease` BUILD SUCCESSFUL：**0 errors / 184 warnings**。
 - CI 工作流已核对，`EXPECTED_JVM_TESTS` 更新为实际 **97**；保留测试 XML 总数/失败/跳过断言、unsigned APK 检查、Lint、artifact 保留策略。
 - CI 增加拒绝跟踪签名密钥/`local.properties`/APK 的检查；`.gitignore` 增加 `*.jks`、`*.keystore`、`keystore.properties`。
 - 建立 `docs/engineering/QUALITY_BASELINE.md`。
@@ -79,7 +79,7 @@
 
 - 首页目标卡与指标已接入兼容引擎；指标新增环境行（BT7274/Android release/API/TIM）与兼容行；Hook 健康状态支持运行中/已安装未确认/部分可用/不支持并区分安装与命中。
 - 诊断页已接入兼容引擎与配置依赖检查；已为返回键/开关补充 contentDescription、装饰图标标记为无障碍忽略；文档：`docs/design/BT7274_UI2_DESIGN_SPEC.md`（页面结构、组件/颜色/状态规范、无障碍/性能审计、渐进模块化建议）。
-- 应用内 27 个 `res/drawable/ic_*.xml` 已统一替换为 TDesign Icons（`tdesign-icons-svg@0.4.8`，MIT）24px SVG 转换的 Android VectorDrawable；映射、许可与转换说明见 `NOTICE.md`，图标规范见 `docs/ui2/01-design-spec.md`。
+- 应用内 27 个基础 `res/drawable/ic_*.xml` 已统一替换为 TDesign Icons（`tdesign-icons-svg@0.4.8`，MIT）24px SVG 转换的 Android VectorDrawable，并新增 5 个底部导航选中 filled 版本（共 32 个）；未选中用 outline/描边、选中用 filled/填充，由 `MainActivity.buildBottomNavigation()` 与 `updateNavigationSelection()` 切换 drawable。映射、许可与转换说明见 `NOTICE.md`，图标规范见 `docs/ui2/01-design-spec.md`。
 - **未完成**：8 类功能中心重构、诊断中心完整 8 项、个性化卡片布局/预设、完整 TalkBack 走查/其它纯图标控件标签、真机 UI 回归/截图基线；未整体重写 MainActivity。
 
 ### 阶段 G：Updater 与安全发布 —— 核心安全代码落地，外部/真机未验证
@@ -104,7 +104,7 @@
 | JVM 测试 | 97 tests / 0 failures / 0 errors / 0 skipped（14 个测试类） |
 | Round 2 安全回归 | 49 项全部通过（未改协议） |
 | 本轮新增测试 | 39 项：compat 5、config 7、FeatureRegistry 契约 6、runtime 6、updater 8、NoSeq 3、精确未读 4；Prototype1 原有 9 项保留并回归通过 |
-| Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 178 warnings |
+| Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 184 warnings |
 | Release 构建 | BUILD SUCCESSFUL；unsigned APK 生成 |
 | unsigned APK 验证 | 包名/versionCode/versionName/minSdk/targetSdk 正确；apksigner 预期 `DOES NOT VERIFY` |
 | Hosted Runner | **通过**：代码修复 [run 52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317)（head `a49284a`）与文档 [run 52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807)（head `f9b7439`）均 success；只覆盖只读 unsigned CI |
@@ -119,7 +119,7 @@
 4. 跨进程 ACTIVE 已支持状态与 DisableBigEmoji/NoSeqHint/ExactUnreadCount 命中链；其余 Hook 尚未接入命中证据，多数模块仍显示已安装未确认命中。
 5. 配置依赖策略已接入诊断/预设/导入，但配置迁移、BackupManager schema 升级与完整预设 UI 未完成。Android 17 上 Provider 必须可用：安装/更新后若从未打开过 BT7274，TIM 首次重启会得到 `Unknown authority com.bt7274.config` 并回落旧路径/默认值；打开一次 App 后同步成功。
 6. Updater 强制要求摘要和固定发布证书；旧 Release 缺摘要会拒绝更新，这是安全策略预期，需要发布侧提供摘要文件；真机更新流程仍未验证。
-7. Lint 仍有 178 warnings（SetTextI18n、UnusedResources、ApplySharedPref、私有 API 兼容等）；未清零。
+7. Lint 仍有 184 warnings（SetTextI18n、UnusedResources、ApplySharedPref、私有 API 兼容等）；未清零。
 8. 性能测试未执行，不得宣称启动/发送/滚动性能提升。
 9. 文档部分历史文件（README/PUBLISHING/DEVELOPMENT 等）仍存在版本漂移；新阶段文档为准。
 

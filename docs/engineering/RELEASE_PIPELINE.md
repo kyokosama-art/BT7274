@@ -145,7 +145,7 @@ MainActivity.onCreate()
 ### 2.4 CI 与文档的当前状态
 
 - Stage 1 审计（较早快照）记录“无 CI”；这已被后续提交 `3b25741` 的 `.github/workflows/android-ci.yml` 改变。**以当前文件为准：已有只读 CI，但没有远程、没有 Hosted Runner 运行记录。**
-- 本地工作区中间日志显示 `lintRelease` 在当前分支曾修复 `BigInteger#longValueExact` 的 NewApi 错误后通过；当前最终本地记录为 **0 errors、178 warnings**。这只是本地记录，**不是** GitHub Hosted Runner 结果；warnings 不阻断当前 `lintRelease` 的退出码。
+- 本地工作区中间日志显示 `lintRelease` 在当前分支曾修复 `BigInteger#longValueExact` 的 NewApi 错误后通过；当前最终本地记录为 **0 errors、184 warnings**。这只是本地记录，**不是** GitHub Hosted Runner 结果；warnings 不阻断当前 `lintRelease` 的退出码。
 - `README.md:79-82` 的“只用 HTTPS 访问 GitHub”是宣传性概括，不能用来证明 `downloadApk()` 已强制 HTTPS 或重定向安全；当前代码不做该保证。
 - `README.md:161` 仍是 v4.1.1/versionCode 29 的旧下载说明；本阶段不改，只记录为后续文档债务。
 
@@ -447,7 +447,7 @@ Set-Location "<REPO_ROOT>"
 补充说明：
 
 - 核对已提交基线 `4198625` 时，工作流 `EXPECTED_JVM_TESTS: "47"`；当前并行工作区已按实际 JVM 测试更新为 **97**（见顶部实现状态），第 128 行版本三元组断言保持 38/5.2.0，未升级版本。后续新增测试或用户决定升级版本时，必须在同一变更中经过评审更新这些期望值，不能沿用旧断言而让 CI 假绿/假红。
-- 本地记录显示 `lintRelease` 在修复 `BigInteger#longValueExact` 的 NewApi 后通过；当前工作区 `lintRelease` 为 **0 errors / 178 warnings**（见 `QUALITY_BASELINE.md`）；warnings 当前不阻止构建。若未来把 `abortOnError`、基线或 warning 门禁收紧，需要单独评审，不混入本阶段。
+- 本地记录显示 `lintRelease` 在修复 `BigInteger#longValueExact` 的 NewApi 后通过；当前工作区 `lintRelease` 为 **0 errors / 184 warnings**（见 `QUALITY_BASELINE.md`）；warnings 当前不阻止构建。若未来把 `abortOnError`、基线或 warning 门禁收紧，需要单独评审，不混入本阶段。
 - 当前 Hosted CI 只覆盖 JVM/构建层，不覆盖真机安装器、签名 secrets 或真实 Release 发布。
 
 ### 5.2 G3 目标流水线（门禁）

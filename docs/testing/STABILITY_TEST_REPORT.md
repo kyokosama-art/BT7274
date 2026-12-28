@@ -7,9 +7,9 @@
 
 | 检查 | 命令 | 结果 | 日志 |
 |---|---|---|---|
-| JVM 单元测试 | `./gradlew :app:testReleaseUnitTest :app:assembleRelease --rerun-tasks` | BUILD SUCCESSFUL；97 tests / 0 failures / 0 errors / 0 skipped | `work/round3/tdesign_icons_test_build.log` 与测试 XML（14 个文件） |
-| Android Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL；0 errors / 178 warnings | `work/round3/tdesign_icons_lint.log` |
-| Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL；生成 unsigned APK，SHA-256 `8E79A265...` | `work/round3/tdesign_icons_test_build.log` |
+| JVM 单元测试 | `./gradlew :app:testReleaseUnitTest :app:assembleRelease --rerun-tasks` | BUILD SUCCESSFUL；97 tests / 0 failures / 0 errors / 0 skipped | `work/round3/tdesign_filled_test_build.log` 与测试 XML（14 个文件） |
+| Android Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL；0 errors / 184 warnings | `work/round3/tdesign_filled_lint.log` |
+| Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL；生成 unsigned APK，SHA-256 `3136EDF0...` | `work/round3/tdesign_filled_test_build.log` |
 
 本轮新增/修改测试覆盖：
 
@@ -50,7 +50,7 @@
 当前可验证的工程稳定性结论仅限：
 
 - 97 项 JVM 测试全部通过（最终复跑）；
-- Release Lint 无 error（178 warnings 基线）；
+- Release Lint 无 error（184 warnings 基线）；
 - Release unsigned 构建成功；
 - 新增 Runtime/Updater/兼容/配置策略的纯逻辑测试通过。
 - Android 17 真机：官方 TIM 识别、Provider 配置同步、精确未读 ACTIVE 与完整徽标、底栏隐藏优先通过；NoSeq 真实 status=3 由用户自行验证。
