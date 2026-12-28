@@ -1,4 +1,4 @@
-﻿# BT7274 回归测试计划（Flagship Evolution）
+# BT7274 回归测试计划（Flagship Evolution）
 
 > 目标：每次候选发布前用可重复步骤确认功能、配置、安全协议和构建产物。未执行项目不得写成通过。
 > 已有自动化：JVM 单元测试、Android Lint（release）、Release 构建、CI 工作流（Hosted Runner 已在 run 52336815658 / 52338712076 / 52345450317 / 52346472807 验证通过，只读 unsigned CI）。
@@ -7,7 +7,7 @@
 
 | 编号 | 项目 | 命令/入口 | 通过标准 | 当前状态 |
 |---|---|---|---|---|
-| A1 | JVM 单元测试 | `./gradlew :app:testReleaseUnitTest --rerun-tasks` | 全部 tests/failures/errors/skipped 为 0；总数与 CI `EXPECTED_JVM_TESTS` 一致（当前 97） | 本地通过（97/0/0/0） |
+| A1 | JVM 单元测试 | `./gradlew :app:testReleaseUnitTest --rerun-tasks` | 全部 tests/failures/errors/skipped 为 0；总数与 CI `EXPECTED_JVM_TESTS` 一致（当前 99） | 本地通过（99/0/0/0） |
 | A2 | Release Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL，0 errors；warnings 对照质量基线 | 本地通过（0 errors / 184 warnings） |
 | A3 | Release 构建 | `./gradlew :app:assembleRelease` | 生成 `app-release-unsigned.apk`；大小/包名/版本检查通过 | 本地通过 |
 | A4 | 未签名验证 | CI `apksigner verify` 预期失败 `DOES NOT VERIFY` | 仅验证 CI unsigned 产物；不是发布签名验证 | 本地脚本逻辑已读；Hosted 未验证 |
@@ -18,14 +18,14 @@
 | A9 | 配置依赖/冲突 | `ConfigCompatibilityTest`（7 项） | 必需依赖 BLOCKED、潜在冲突仅提示、enforceDependencies 归一化 | 本地通过；预设/诊断已接依赖归一化，导入/BackupManager 未接 |
 | A10 | Prototype 1 | `DisableBigEmojiPolicyTest`（9 项） | 原值门控、上下文隔离、嵌套/线程/异常清理通过 | 本地通过；用户已验收真机行为 |
 | A11 | NoSeq 提示策略 | `NoSeqHintPolicyTest`（3 项） | 仅 sendStatus==3 展示、关闭与其它状态不展示 | 本地通过；代理 Android 17 确认为 INSTALLED；真实 status=3 布局/复用/视觉由用户自行测试确认，代理不再复测 |
-| A12 | 注册表契约 | `FeatureRegistrySanityTest`（6 项） | 36/44 计数、id/key 唯一、分类/引用/依赖/默认值/standalone 契约 | 本地通过 |
+| A12 | 注册表契约 | `FeatureRegistrySanityTest`（6 项） | 37/45 计数、id/key 唯一、分类/引用/依赖/默认值/standalone 契约 | 本地通过 |
 | A13 | 精确未读策略 | `ExactUnreadCountPolicyTest`（4 项） | >99 精确文本、关闭保持、≤99 不变、上限提升 | 本地通过；Android 17 真机 ACTIVE，首页徽标 1356/561/835 等完整整数，底栏隐藏优先通过；高频/裁切/其它路径未验证 |
 
 ## 2. 配置与迁移回归（真机/集成）
 
 1. 首次安装默认配置：全部默认值不变，`disableBigEmoji=false`，不自动启用新功能。
 2. 全部功能关闭：TIM 无新增崩溃；Hook 不安装/不生效；Updater 仍可手动检查但缺摘要拒绝下载。
-3. 单独启用每个功能：逐模块报告与 36 模块注册表一致；失败只影响该模块。
+3. 单独启用每个功能：逐模块报告与 37 模块注册表一致；失败只影响该模块。
 4. 多功能组合：`FeatureRegistry` 依赖关系、`hideTabUnread` 与未来精确未读功能、防撤回/多选撤回、链接规则等。
 5. 配置导入/导出：`BackupManager` schema=1 白名单；未知 key/错误类型拒绝或跳过；不改既有 prefs。
 6. 配置异常：损坏 JSON、缺字段、超大值、WALL/elapsed 时钟跳变、Provider 不可用；TIM 不得崩溃。

@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      EXPECTED_JVM_TESTS: "97"
+      EXPECTED_JVM_TESTS: "99"
 
     steps:
       - name: Checkout

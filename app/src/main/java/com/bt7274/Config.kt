@@ -54,6 +54,7 @@ object Config {
     @Volatile var disableBigEmoji = false        // 关闭大号 Emoji（DisableBigEmojiHook，默认关闭）
     @Volatile var noSeqHint = false              // NoSeq 发送状态提示（NoSeqHintHook，默认关闭）
     @Volatile var exactUnreadCount = false       // 精确未读数量（ExactUnreadCountHook，默认关闭）
+    @Volatile var systemEmoji = false            // 强制系统 Emoji（SystemEmojiHook，默认关闭）
 
     // ---- ⑧ 小程序增强（v2.0）----
     @Volatile var miniAppToLink = true           // 接收侧：小程序卡片转文本链接（游戏小程序除外）
@@ -115,6 +116,7 @@ object Config {
         "disableBigEmoji" to disableBigEmoji,
         "noSeqHint" to noSeqHint,
         "exactUnreadCount" to exactUnreadCount,
+        "systemEmoji" to systemEmoji,
         "miniAppToLink" to miniAppToLink,
         "miniAppBrowser" to miniAppBrowser,
         "noApplet" to noApplet,
@@ -168,6 +170,7 @@ object Config {
             disableBigEmoji = p.getBoolean("disableBigEmoji", disableBigEmoji)
             noSeqHint = p.getBoolean("noSeqHint", noSeqHint)
             exactUnreadCount = p.getBoolean("exactUnreadCount", exactUnreadCount)
+            systemEmoji = p.getBoolean("systemEmoji", systemEmoji)
             miniAppToLink = p.getBoolean("miniAppToLink", miniAppToLink)
             miniAppBrowser = p.getBoolean("miniAppBrowser", miniAppBrowser)
             noApplet = p.getBoolean("noApplet", noApplet)
@@ -273,6 +276,7 @@ object Config {
                 "disableBigEmoji" -> disableBigEmoji = value
                 "noSeqHint" -> noSeqHint = value
                 "exactUnreadCount" -> exactUnreadCount = value
+                "systemEmoji" -> systemEmoji = value
                 "miniAppToLink" -> miniAppToLink = value
                 "miniAppBrowser" -> miniAppBrowser = value
                 "noApplet" -> noApplet = value

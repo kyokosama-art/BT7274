@@ -446,7 +446,7 @@ Set-Location "<REPO_ROOT>"
 
 补充说明：
 
-- 核对已提交基线 `4198625` 时，工作流 `EXPECTED_JVM_TESTS: "47"`；当前并行工作区已按实际 JVM 测试更新为 **97**（见顶部实现状态），第 128 行版本三元组断言保持 38/5.2.0，未升级版本。后续新增测试或用户决定升级版本时，必须在同一变更中经过评审更新这些期望值，不能沿用旧断言而让 CI 假绿/假红。
+- 核对已提交基线 `4198625` 时，工作流 `EXPECTED_JVM_TESTS: "47"`；当前并行工作区已按实际 JVM 测试更新为 **99**（见顶部实现状态），第 128 行版本三元组断言保持 38/5.2.0，未升级版本。后续新增测试或用户决定升级版本时，必须在同一变更中经过评审更新这些期望值，不能沿用旧断言而让 CI 假绿/假红。
 - 本地记录显示 `lintRelease` 在修复 `BigInteger#longValueExact` 的 NewApi 后通过；当前工作区 `lintRelease` 为 **0 errors / 184 warnings**（见 `QUALITY_BASELINE.md`）；warnings 当前不阻止构建。若未来把 `abortOnError`、基线或 warning 门禁收紧，需要单独评审，不混入本阶段。
 - 当前 Hosted CI 只覆盖 JVM/构建层，不覆盖真机安装器、签名 secrets 或真实 Release 发布。
 

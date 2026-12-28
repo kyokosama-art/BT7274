@@ -57,11 +57,11 @@ class FeatureRegistrySanityTest {
     }
 
     @Test fun currentRegistryCountsAndDefaultsMatchExpectedBaseline() {
-        assertEquals(36, FeatureRegistry.modules.size)
-        assertEquals(44, FeatureRegistry.toggles.size)
+        assertEquals(37, FeatureRegistry.modules.size)
+        assertEquals(45, FeatureRegistry.toggles.size)
         val expectedDefaultOff = setOf(
             "spoofAppId", "hideQZoneVipTip", "channelProxyBlock",
-            "disableBigEmoji", "noSeqHint", "exactUnreadCount"
+            "disableBigEmoji", "systemEmoji", "noSeqHint", "exactUnreadCount"
         )
         assertEquals(expectedDefaultOff, FeatureRegistry.toggles.filter { !it.defaultOn }.map { it.key }.toSet())
     }

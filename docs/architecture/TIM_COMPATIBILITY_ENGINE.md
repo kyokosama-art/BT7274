@@ -1,8 +1,8 @@
-# BT7274 TIM 兼容性引擎设计（阶段 E）
+﻿# BT7274 TIM 兼容性引擎设计（阶段 E）
 
 > 文档性质：阶段 E 架构设计，不是“已实现”声明，也不是 TIM 其他版本的兼容性公告。本文件只新增本文档，不修改源码、现有文档、测试或构建文件，不执行 git commit/push。
 >
-> 证据截点：仓库 `work/ui2_stage2/bt7274-ui20`，分支 `round3/engineering-excellence`。源码为 BT7274 **5.2.0 / versionCode 38**；文档核对时 `FeatureRegistry.kt` 有 **34 个 `ModuleSpec`、42 个 `ToggleSpec`**（与 `Config.snapshot()` 的 42 个 key 一致）；后续并行新增 `no_seq_hint`/`noSeqHint` 与 `exact_unread_count`/`exactUnreadCount` 后当前为 **36 个 `ModuleSpec`、44 个 `ToggleSpec`**，原有 key 未改名/删除。`README.md` 与 R1 中的旧计数属于历史口径；正文表格按 34/42 基线描述，新增项按实际动态计数理解。
+> 证据截点：仓库 `work/ui2_stage2/bt7274-ui20`，分支 `round3/engineering-excellence`。源码为 BT7274 **5.2.0 / versionCode 38**；文档核对时 `FeatureRegistry.kt` 有 **34 个 `ModuleSpec`、42 个 `ToggleSpec`**（与 `Config.snapshot()` 的 42 个 key 一致）；后续并行新增 `no_seq_hint`/`noSeqHint` 与 `exact_unread_count`/`exactUnreadCount` 后当前为 **37 个 `ModuleSpec`、45 个 `ToggleSpec`**，原有 key 未改名/删除。`README.md` 与 R1 中的旧计数属于历史口径；正文表格按 34/42 基线描述，新增项按实际动态计数理解。
 >
 > 关键结论：**当前实现是“按包名/进程注册 Hook + 逐模块 opportunistically 安装 + 版本展示/安装事件上报”，还不是兼容性引擎。** 唯一有实证基线的 TIM 目标是 **`com.tencent.tim` 4.1.0 / versionCode 4050**；其他 TIM 版本未验证，不得宣称已支持。仓库内真机记录仅覆盖 Android 17 的部分场景；`minSdk 26` 是构建下限，不等于 Android 8–16 已验证。
 >

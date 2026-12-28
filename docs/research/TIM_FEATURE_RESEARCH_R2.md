@@ -10,7 +10,7 @@
 
 ## 0. 结论速览
 
-本轮的硬结论是：**阶段 D 先立 D-01「NoSeq／可能未成功发送提示」与 D-02「精确未读数量（首批仅限已核实的底栏路径）」两项，按用户价值优先。** 研究时均未实现；后续并行实现已加入 **D-01 NoSeq 与 D-02 精确未读两个默认关闭原型**（`NoSeqHintHook.kt` + 3 项策略测试；`ExactUnreadCountHook.kt` + 4 项策略测试）。2026-12-29 Android 17 / TIM 4.1.0(4050) 真机补充：修复 Provider 配置同步后，D-02 在已核实 QUIBadge/widget.b.a 路径上报 ACTIVE，TIM 首页会话徽标显示 1356/561/835 等完整整数，`hideTabUnread` 仍优先；D-01 由代理确认 Hook 安装，随后**用户自行完成真实 `sendStatus==3` 的提示布局/复用/视觉测试，并明确不再由代理复测**。详见 [`DEVICE_VERIFICATION_2026-12-29.md`](../testing/DEVICE_VERIFICATION_2026-12-29.md)。
+本轮的硬结论是：**阶段 D 先立 D-01「NoSeq／可能未成功发送提示」与 D-02「精确未读数量（首批仅限已核实的底栏路径）」两项，按用户价值优先。** 研究时均未实现；后续并行实现已加入 **D-01 NoSeq 与 D-02 精确未读两个默认关闭原型**（`NoSeqHintHook.kt` + 3 项策略测试；`ExactUnreadCountHook.kt` + 4 项策略测试），以及第二梯队 **D-07 强制系统 Emoji 默认关闭原型**（`SystemEmojiHook.kt` + 2 项策略测试，代理尚未做真机视觉矩阵）。2026-12-29 Android 17 / TIM 4.1.0(4050) 真机补充：修复 Provider 配置同步后，D-02 在已核实 QUIBadge/widget.b.a 路径上报 ACTIVE，TIM 首页会话徽标显示 1356/561/835 等完整整数，`hideTabUnread` 仍优先；D-01 由代理确认 Hook 安装，随后**用户自行完成真实 `sendStatus==3` 的提示布局/复用/视觉测试，并明确不再由代理复测**。详见 [`DEVICE_VERIFICATION_2026-12-29.md`](../testing/DEVICE_VERIFICATION_2026-12-29.md)。
 
 加权评分前 5 项如下（0–100，评分口径见第 3 节）：
 
@@ -39,7 +39,7 @@
   - `app/src/main/java/com/bt7274/HookEntry.kt`
   - `app/src/main/java/com/bt7274/ui/data/FeatureRegistry.kt`
   - `app/src/main/java/com/bt7274/hooks/*.kt`，重点核对 `HideFrameTabUnreadHook`、`AntiRecallHook`、`DisableBigEmojiHook`、`ShowAccurateGaggedTimeHook`、`FullTroopJoinTimeHook`、`SortAtListHook`、`TroopTitleUnlockHook`。
-  - 研究时注册表静态计数为 **34 个 `ModuleSpec` / 42 个 `ToggleSpec`**；后续新增 `no_seq_hint` 与 `exact_unread_count` 后当前为 **36 个 `ModuleSpec` / 44 个 `ToggleSpec`**（`disable_big_emoji`、`no_seq_hint`、`exact_unread_count` 均已注册）。
+  - 研究时注册表静态计数为 **34 个 `ModuleSpec` / 42 个 `ToggleSpec`**；后续新增 `no_seq_hint` 与 `exact_unread_count` 后当前为 **37 个 `ModuleSpec` / 45 个 `ToggleSpec`**（`disable_big_emoji`、`no_seq_hint`、`exact_unread_count` 均已注册）。
 - **TIM 4.1.0.4050 反编译证据**
   - 原始 smali：`analysis/tim_smali/smali*`（含 `smali`、`smali_classes2`～`smali_classes24`）。
   - JADX 分轮产物：`work/tim/r3_out/code`（11 个文件）、`r4_out/code`（12 个）、`r6_out/code`（3 个）、`r7_out/code`（5 个）、`r9_out/code`（3 个）、`r10_out/code`（1 个 `com_tencent_mobileqq_aio_utils_n.java`）；`r1/r2/r5/r8` 目录没有代码文件。本轮优先用原始 smali 复核签名、字段和控制流，再用这些 JADX 输出辅助阅读。

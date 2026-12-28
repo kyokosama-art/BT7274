@@ -1,4 +1,4 @@
-﻿# BT7274 Flagship Evolution — 实施计划、依赖与风险
+# BT7274 Flagship Evolution — 实施计划、依赖与风险
 
 > 基线：`round3/engineering-excellence`，起点 HEAD `41986259288e0fc63fc11bd661c5daa43c412a3b`。
 > 工作区起点保留上一阶段未提交的 Prototype 1 修订文件（`HookEntry.kt`、`DisableBigEmojiHook.kt`、`FeatureRegistry.kt`、`DisableBigEmojiPolicyTest.kt`、`PROTOTYPE1_DISABLE_BIG_EMOJI.md`）及既有未跟踪研究文档；不清理、不覆盖、不推送。
@@ -57,6 +57,7 @@
 ### 阶段 D：TIM 深度逆向研究与功能扩展
 - [x] `docs/research/TIM_FEATURE_RESEARCH_R2.md`（并行研究任务产出/核对；D-01 NoSeq 89.70、D-02 精确未读 76.90 为首批候选）。
 - [x] D-01 NoSeq 与 D-02 精确未读均已实现默认关闭原型（`NoSeqHintHook` + 3 项策略测试；`ExactUnreadCountHook` + 4 项策略测试，仅已核实 QUIBadge/widget.b.a 路径）；代理 Android 17 真机精确未读 ACTIVE + 首页完整徽标 + 底栏隐藏优先；NoSeq 代理侧 INSTALLED，真实 status=3 布局/复用/视觉由用户自行验证、代理不再复测。
+- [x] D-07 强制系统 Emoji 已实现默认关闭原型（`SystemEmojiHook` + 2 项策略测试；`EmotcationConstants` 双映射 before `-1`）；代理真机视觉/字体/输入法/性能矩阵待补。
 - [ ] 新功能必须：逆向证据、调用链/线程/副作用、冲突检查、JVM 测试、Release 构建、真机验证记录（精确未读已补齐 Android 17 指定路径；NoSeq 实际提示 UI、高频/裁切、其它候选仍未完成）。
 
 ### 阶段 E：TIM 多版本兼容引擎

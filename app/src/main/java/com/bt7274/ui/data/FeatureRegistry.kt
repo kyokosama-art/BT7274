@@ -171,6 +171,16 @@ object FeatureRegistry {
             ruleDriven = false
         ),
         ModuleSpec(
+            id = "system_emoji", hookClass = "SystemEmojiHook", title = "强制系统 Emoji",
+            summary = "让 QQ 表情编码走系统字形 fallback；仅影响文本渲染，不修改输入内容或消息数据",
+            categoryId = "message", icon = "ic_chat",
+            toggleKeys = listOf("systemEmoji"),
+            scopes = "main",
+            mechanism = "EmotcationConstants.getSingleEmoji(I)I 与 getDoubleEmoji(II)I before 返回 -1，让 QQEmoticonSpanProcessor 走系统 Emoji 字形；默认关闭，需重启 TIM。",
+            logTag = "mod:sysemoji", applyMode = ApplyMode.TIM_RESTART,
+            ruleDriven = false
+        ),
+        ModuleSpec(
             id = "no_seq_hint", hookClass = "NoSeqHintHook", title = "NoSeq 发送状态提示",
             summary = "对 TIM 标记为 NoSeq（sendStatus==3）的消息在气泡中显示“可能未成功发送”本地提示",
             categoryId = "message", icon = "ic_chat",
@@ -480,6 +490,13 @@ object FeatureRegistry {
             summary = "仅普通发送中原判定为 true 的单个大号 Emoji 改为按普通 Emoji 处理；不改变草稿、转发、合并转发/评论、调试面板及普通 Emoji/文本。默认关闭，需重启 TIM",
             risk = Risk.LOW, warning = false, defaultOn = false,
             categoryId = "message", moduleId = "disable_big_emoji",
+            dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
+        ),
+        ToggleSpec(
+            key = "systemEmoji", title = "强制系统 Emoji",
+            summary = "将 QQ 表情编码映射改为系统字形 fallback；影响经过文本处理器的聊天/输入预览展示，不改输入内容，默认关闭，需重启 TIM",
+            risk = Risk.MEDIUM, warning = false, defaultOn = false,
+            categoryId = "message", moduleId = "system_emoji",
             dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
         ),
         ToggleSpec(

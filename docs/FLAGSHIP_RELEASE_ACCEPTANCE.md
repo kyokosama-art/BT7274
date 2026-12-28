@@ -9,17 +9,17 @@
 - 分支：`round3/engineering-excellence`
 - 应用：`com.bt7274`，5.2.0 / 38，minSdk 26，compileSdk 35，targetSdk 34。
 - Release unsigned APK：`app/build/outputs/apk/release/app-release-unsigned.apk`
-- 大小：1,402,965 字节（含 TDesign Icons 替换与选中/未选中状态）
-- SHA-256：`3136EDF062A892185BE3C2431ED69C35972CCC5665BFE9B84A848E88450B736E`
+- 大小：1,404,317 字节（含 TDesign Icons 状态图标与 D-07 默认关闭原型）
+- SHA-256：`FA7132C0BFFC1810A3E781E07010CB0EACBA075E47CDD5E845D88B996D02D13E`
   - aapt：`package='com.bt7274' versionCode='38' versionName='5.2.0'`，minSdk 26，targetSdk 34
   - `apksigner verify`：按预期失败（`DOES NOT VERIFY`，无 MANIFEST.MF），确认是 unsigned 验证包
-- 同签名测试 APK（当前 TDesign Icons 构建）：`work/round3/flagship_release_signed_tdesign.apk`（仓库外测试产物）
+- 同签名测试 APK（当前 D-07 + TDesign Icons 构建）：`work/round3/flagship_release_signed_systememoji.apk`（仓库外测试产物）
 - 大小：1,420,952 字节
-- SHA-256：`26CF99B00FD1EE2F54421351DC3B06B3A614B42934FF48B1ADA5FA494C00BDC0`
+- SHA-256：`675F03A4588CE9D59D91D4587F6042D12CC8658D352C0D37527E60B82B172B3B`
   - 单签名者 `CN=kyokosama, OU=BT7274, O=kyokosama, C=CN`，证书 SHA-256 `9ac4b32d1b4d3dc93d822767d5ed9c5aee9bfc61e1aab49fc92f608043899498`
   - `apksigner verify`：Verifies；v1=false，v2=true，v3=true，单签名者
 
-> Android 17 真机功能验证使用的是图标替换前的 `work/round3/flagship_release_signed_devicefix.apk`（SHA-256 `CF16C0E4...`，记录见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`）；它与当前 TDesign Icons 构建除图标资源外无行为差异。更早的 `work/round3/flagship_release_signed.apk`（SHA-256 `B4CC...`）仅保留为历史产物。
+> Android 17 真机功能验证使用的是图标替换前的 `work/round3/flagship_release_signed_devicefix.apk`（SHA-256 `CF16C0E4...`，记录见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`）；`flagship_release_signed_tdesign.apk` 保留为 TDesign 图标阶段产物；更早的 `work/round3/flagship_release_signed.apk`（SHA-256 `B4CC...`）仅保留为历史产物。
 
 ## 2. 保护边界核对
 
@@ -35,7 +35,7 @@
 ### 阶段 A：工程质量与 CI —— 本地与 GitHub Hosted Runner 均通过
 
 - 修复 `lintRelease` 唯一 error（`QueryAllPackagesPermission` 定向抑制），本地 `lintRelease` BUILD SUCCESSFUL：**0 errors / 184 warnings**。
-- CI 工作流已核对，`EXPECTED_JVM_TESTS` 更新为实际 **97**；保留测试 XML 总数/失败/跳过断言、unsigned APK 检查、Lint、artifact 保留策略。
+- CI 工作流已核对，`EXPECTED_JVM_TESTS` 更新为实际 **99**；保留测试 XML 总数/失败/跳过断言、unsigned APK 检查、Lint、artifact 保留策略。
 - CI 增加拒绝跟踪签名密钥/`local.properties`/APK 的检查；`.gitignore` 增加 `*.jks`、`*.keystore`、`keystore.properties`。
 - 建立 `docs/engineering/QUALITY_BASELINE.md`。
 - **Hosted Runner 已通过**：分支已推送至 `origin/round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`）结论 success。随后工作流升级到 Node24 兼容主版本（checkout v7、setup-java v6、setup-gradle v5、upload-artifact v7，setup-android 保持 v4），[run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)（head `2443b5d`）再次成功，且页面无 Node.js 20 弃用告警。Android 17 配置修复提交 `a49284a` 的 [run 52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317) 与验收文档提交 `f9b7439` 的 [run 52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807) 均结论 success；JVM 测试/计数（97）、unsigned Release、APK 检查、Lint 全通过并上传 artifact。CI 仍只覆盖只读 unsigned 验证，不含正式签名发布或真机。
@@ -53,18 +53,19 @@
 ### 阶段 C：配置中心与冲突管理 —— 纯策略与文档落地，主链路集成待做
 
 - 新增 `config/ConfigCompatibility.kt` 与 7 项 JVM 测试：依赖缺失 BLOCKED/VERIFIED、潜在冲突仅提示、组合评估、`enforceDependencies` 预设/导入归一化（只关子项、不自动开父项）。
-- 新增 `FeatureRegistrySanityTest` 6 项契约测试：36 模块/44 开关唯一性、分类引用、双向引用、依赖存在/无环、当前默认关闭集合、HIGH 风险默认关闭、standaloneEntry 一致性。
+- 新增 `FeatureRegistrySanityTest` 6 项契约测试：37 模块/45 开关唯一性、分类引用、双向引用、依赖存在/无环、当前默认关闭集合、HIGH 风险默认关闭、standaloneEntry 一致性。
 - 文档：`docs/architecture/CONFIGURATION_SYSTEM.md`（34 模块/42 开关基线 + 新增 noSeqHint 说明；依赖/冲突等级、预设/迁移/回滚设计）。
-- 已接入诊断页依赖检查、预设 `applyPreset` 与备份导入 `planBackup/applyBackup` 的防御性依赖归一化（子项父依赖缺失时自动关闭并在预览提示）；原有 42 key 未改名/删除，新增 `noSeqHint`/`exactUnreadCount`（当前 36 模块/44 开关），3 个链接字符串不变。`BackupManager.parse` 本身仍只做 schema/字段白名单校验，迁移/自定义完整 UI 未实现。
+- 已接入诊断页依赖检查、预设 `applyPreset` 与备份导入 `planBackup/applyBackup` 的防御性依赖归一化（子项父依赖缺失时自动关闭并在预览提示）；原有 42 key 未改名/删除，新增 `noSeqHint`/`exactUnreadCount`/`systemEmoji`（当前 37 模块/45 开关），3 个链接字符串不变。`BackupManager.parse` 本身仍只做 schema/字段白名单校验，迁移/自定义完整 UI 未实现。
 
-### 阶段 D：TIM 深度逆向研究与功能扩展 —— 精确未读代理真机通过，NoSeq 用户已自行验证，其余候选未实现
+### 阶段 D：TIM 深度逆向研究与功能扩展 —— 精确未读代理真机通过，NoSeq 用户已验证，D-07 默认关闭原型已实现
 
 - 产出 `docs/research/TIM_FEATURE_RESEARCH_R2.md`（653 行）：前五评分 D-01 NoSeq 89.70、D-02 精确未读 76.90、D-07 强制系统 Emoji 76.30、D-03 消息复读 60.10、D-04 群聊信息增强 58.55。
 - D-01 NoSeq 已实现默认关闭原型：`NoSeqHintHook` 仅对 `sendStatus==3` 在 `AIOBubbleMsgItemVB.Y1` after 追加本地 TextView，不改消息、不发请求；`NoSeqHintPolicyTest` 3 项通过；代理在 Android 17 真机确认 Hook 安装（`no_seq_hint`=INSTALLED）。**用户已自行测试真实 `sendStatus==3` 的提示布局/复用/视觉并确认无需代理复测，本报告按用户确认记录为“用户已验证”**；代理侧未提供额外截图细节。
 - D-02 精确未读已实现默认关闭原型：`ExactUnreadCountHook` 在 `widget.b.a` before 提升上限、在 `QUIBadge.updateNum` after 对 >99 覆盖 `mText` 为完整整数；仅覆盖已核实的 QUIBadge/widget.b.a 路径，隐藏底栏 `HideFrameTabUnreadHook` 仍优先；`ExactUnreadCountPolicyTest` 4 项通过。Android 17 真机确认 `ACTIVE`，TIM 首页多维徽标显示完整整数（如 1356、561、835 等），`hideTabUnread=true` 时底栏仍不显示未读，隐藏优先成立；高频/裁切/其它路径仍未验证。
+- D-07 强制系统 Emoji 已实现默认关闭原型：`SystemEmojiHook` 在 `EmotcationConstants.getSingleEmoji(I)I` 与 `getDoubleEmoji(II)I` before 返回 `-1`，使 `QQEmoticonSpanProcessor` 走系统字形 fallback；不改输入文本/消息/资源，不发请求。`SystemEmojiPolicyTest` 2 项通过；代理真机视觉/字体/输入法/性能矩阵尚未验证，详见 `docs/research/PROTOTYPE3_SYSTEM_EMOJI.md`。
 - 动态证据口径：D-02 在 Android 17 / TIM 4.1.0(4050) 的已核实 QUIBadge 路径真机通过；D-01 仅安装；其余候选未实现/未验证。
 - 明确拒绝高风险的未验证路线；Prototype 1 不重复开发。
-- **结论**：阶段 D 完成研究、两个默认关闭原型与 JVM 策略测试；精确未读获得 Android 17 代理真机通过证据；NoSeq 按用户确认已由用户完成真实 status=3 的真机验证（代理不再复测）；其余候选未实现，不能把阶段 D 计为全部完成。
+- **结论**：阶段 D 完成研究、NoSeq/精确未读/D-07 三个默认关闭原型与 JVM 策略测试；精确未读获得 Android 17 代理真机通过证据；NoSeq 按用户确认已由用户完成真实 status=3 的真机验证（代理不再复测）；D-07 仅完成代码与构建验证；其余候选未实现，不能把阶段 D 计为全部完成。
 
 ### 阶段 E：TIM 多版本兼容引擎 —— 纯引擎/检测器落地，安装门禁/报告 UI 未接
 
@@ -101,9 +102,9 @@
 
 | 项目 | 实际结果 |
 |---|---|
-| JVM 测试 | 97 tests / 0 failures / 0 errors / 0 skipped（14 个测试类） |
+| JVM 测试 | 99 tests / 0 failures / 0 errors / 0 skipped（15 个测试类） |
 | Round 2 安全回归 | 49 项全部通过（未改协议） |
-| 本轮新增测试 | 39 项：compat 5、config 7、FeatureRegistry 契约 6、runtime 6、updater 8、NoSeq 3、精确未读 4；Prototype1 原有 9 项保留并回归通过 |
+| 本轮新增测试 | 41 项：compat 5、config 7、FeatureRegistry 契约 6、runtime 6、updater 8、NoSeq 3、精确未读 4、SystemEmoji 2；Prototype1 原有 9 项保留并回归通过 |
 | Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 184 warnings |
 | Release 构建 | BUILD SUCCESSFUL；unsigned APK 生成 |
 | unsigned APK 验证 | 包名/versionCode/versionName/minSdk/targetSdk 正确；apksigner 预期 `DOES NOT VERIFY` |

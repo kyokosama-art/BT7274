@@ -1,4 +1,4 @@
-﻿# BT7274 工程质量基线（Flagship Evolution）
+# BT7274 工程质量基线（Flagship Evolution）
 
 > 记录时间：2026-12-28（初始基线，HEAD `419862592` 加工作区），2026-12-29 更新（代码修复 `a49284a` 与 GitHub Hosted Runner / Android 17 真机验证，见 §4）；分支 `round3/engineering-excellence`。
 > 本文件只记录实际执行结果；未执行或外部条件阻塞的项目明确标注“未验证/未完成”。
@@ -8,8 +8,8 @@
 ### JVM 单元测试
 
 - 执行：`./gradlew :app:testReleaseUnitTest --rerun-tasks`
-- 结果：**BUILD SUCCESSFUL；97 tests / 0 failures / 0 errors / 0 skipped**。
-- 14 个测试类：
+- 结果：**BUILD SUCCESSFUL；99 tests / 0 failures / 0 errors / 0 skipped**。
+- 15 个测试类：
 
 | 测试类 | 数量 | 覆盖范围 |
 |---|---:|---|
@@ -18,9 +18,10 @@
 | `com.bt7274.hooks.DisableBigEmojiPolicyTest` | 9 | Prototype 1 发送上下文、原返回值门控、嵌套/线程隔离/异常清理 |
 | `com.bt7274.hooks.NoSeqHintPolicyTest` | 3 | 仅 sendStatus==3 展示、关闭不展示、其它状态不误报 |
 | `com.bt7274.hooks.ExactUnreadCountPolicyTest` | 4 | >99 精确文本、关闭保持、≤99 不变、上限提升开关 |
+| `com.bt7274.hooks.SystemEmojiPolicyTest` | 2 | 关闭保持原映射、开启返回 `-1` 系统字形 fallback |
 | `com.bt7274.runtime.HookRuntimeRegistryTest` | 6 | 生命周期、INSTALLED≠ACTIVE、MISS 降级、失败记录、并发命中 |
 | `com.bt7274.security.*` | 49 | Round 2 身份认证、Payload 校验、三态协议、时钟跳变、URL 校验、限频（已验收回归） |
-| `com.bt7274.ui.data.FeatureRegistrySanityTest` | 6 | 36/44 计数、id/key 唯一、分类/模块/开关双向引用、依赖存在且无环、默认关闭项、HIGH 风险默认关闭、standaloneEntry |
+| `com.bt7274.ui.data.FeatureRegistrySanityTest` | 6 | 37/45 计数、id/key 唯一、分类/模块/开关双向引用、依赖存在且无环、默认关闭项、HIGH 风险默认关闭、standaloneEntry |
 | `com.bt7274.update.UpdaterSecurityTest` | 8 | SHA-256、checksums、HTTPS/白名单/重定向、大小边界、格式化、固定发布证书指纹格式 |
 
 统计以 `app/build/test-results/testReleaseUnitTest/TEST-*.xml` 实际合计为准。
@@ -60,7 +61,7 @@
   - unsigned Release 构建、APK 大小/包名/版本/未签名特征验证；
   - `lintRelease`；
   - 失败也上传日志/测试报告/Lint 报告/APK 的 artifact 策略。
-- `EXPECTED_JVM_TESTS` 已从过期的 47 更新为当前实际值 **97**（后续若新增测试必须同步更新并复核）。
+- `EXPECTED_JVM_TESTS` 已从过期的 47 更新为当前实际值 **99**（后续若新增测试必须同步更新并复核）。
 - **Hosted Runner 已实际运行并通过（2026-12-29 北京时间）**：
   - 已将 `round3/engineering-excellence` 推送到 `git@github.com:kyokosama-art/BT7274.git`，触发 `BT7274 Android CI`；
   - 运行 [52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)，head `7ba79bc834b7c37e035e43230db0d495ea3d27e1`，结论 **success**；
@@ -77,12 +78,12 @@
 - 发现并修复 Android 17 / LSPosed 新管理器偏好重定向：TIM 内的 `XSharedPreferences` 读到旧路径，实际按默认 38/44 安装，用户开启的 `disableBigEmoji`/`noSeqHint`/`exactUnreadCount` 均未生效。
 - 修复提交 `a49284a`：ConfigProvider 新增受同一认证策略保护的只读 `config` 方法；`HookEntry` 在 `Application.attachBaseContext` 后先同步完整布尔快照再安装 Hook。真机日志确认 main/MSF/video `providerConfig=true`，快照 41/44，三个开关均为 true。
 - 真机结果：`disable_big_emoji`/`no_seq_hint`/`exact_unread_count` INSTALLED；`exact_unread_count` 上报 ACTIVE，TIM 首页会话徽标显示 `1356`、`561`、`835` 等完整整数，`hideTabUnread=true` 时底栏仍隐藏；`no_seq_hint` 的真实 status=3 场景由用户自行测试确认（代理不再复测，代理侧保留安装证据）。
-- 测试/构建复核：97 JVM tests 全过；lintRelease 0 errors / 184 warnings；Release unsigned 构建成功。
+- 测试/构建复核：99 JVM tests 全过；lintRelease 0 errors / 184 warnings；Release unsigned 构建成功。
 
 ## 5. 已知技术债务
 
 1. `MainActivity.kt` 仍为约 5,100 行单体；本阶段只做小范围 UI 文案/更新流程改动，不做整体重写。
-2. 36 个 Hook 仅 `DisableBigEmojiHook`/`NoSeqHintHook`/`ExactUnreadCountHook` 接入了 `markResolved`/命中上报；其中代理真机 `exact_unread_count` 已 ACTIVE，`no_seq_hint` 在代理侧为 INSTALLED（真实 status=3 由用户自行验证）；其余 Hook 尚未逐一接入。遥测状态白名单已严格扩展 ACTIVE/DEGRADED/UNSUPPORTED，面板对仅有 INSTALLED 的模块仍显示“已安装（未确认命中）”。
+2. 37 个 Hook 仅 `DisableBigEmojiHook`/`NoSeqHintHook`/`ExactUnreadCountHook`/`SystemEmojiHook` 接入了 `markResolved`/命中上报；其中代理真机 `exact_unread_count` 已 ACTIVE，`no_seq_hint` 在代理侧为 INSTALLED（真实 status=3 由用户自行验证），`systemEmoji` 默认关闭未做真机视觉验证；其余 Hook 尚未逐一接入。遥测状态白名单已严格扩展 ACTIVE/DEGRADED/UNSUPPORTED，面板对仅有 INSTALLED 的模块仍显示“已安装（未确认命中）”。
 3. Updater 旧 Release 若没有 SHA-256 digest/校验和附件会被安全策略拒绝自动更新；发布流程必须提供 `SHA256SUMS`/`<apk>.sha256` 或 GitHub asset digest。
 4. Lint 184 warnings 未清零；本阶段仅消除 error 并锁定基线。
 5. `makeWorldReadable()` / 反射路径兼容性仍需按审计建议在 Android 8–17 矩阵验证后另行收敛；本轮未删除。

@@ -1,4 +1,4 @@
-# Flagship 原型说明 — NoSeq 提示与精确未读数量
+﻿# Flagship 原型说明 — NoSeq 提示与精确未读数量
 
 > 两个原型均默认关闭、`TIM_RESTART` 生效。2026-12-29 Android 17 / TIM 4.1.0(4050) 真机结果：精确未读在已核实 QUIBadge/widget.b.a 路径 ACTIVE 并有完整徽标视觉树证据；NoSeq 代理侧确认安装，随后用户自行测试真实 `sendStatus==3` 的提示布局/复用/视觉并确认无需代理复测。详见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
 > 相关研究：[TIM_FEATURE_RESEARCH_R2.md](TIM_FEATURE_RESEARCH_R2.md)。相关代码：`app/src/main/java/com/bt7274/hooks/NoSeqHintHook.kt`、`ExactUnreadCountHook.kt`。
@@ -38,8 +38,8 @@
 
 ## 3. 运行时与配置接入
 
-- `Config`：新增 `noSeqHint`、`exactUnreadCount`，默认 false；当前 44 个布尔配置项。
-- `FeatureRegistry`：当前 36 个 Hook 模块 / 44 个开关；`FeatureRegistrySanityTest` 6 项契约通过。
+- `Config`：新增 `noSeqHint`、`exactUnreadCount`，默认 false；当前 45 个布尔配置项。
+- `FeatureRegistry`：当前 37 个 Hook 模块 / 45 个开关；`FeatureRegistrySanityTest` 6 项契约通过。
 - `HookEntry`：主进程按开关注册 `Telemetry.runHook("no_seq_hint", "mod:noseq", proc)` / `Telemetry.runHook("exact_unread_count", "mod:unreadcount", proc)`。
 - 两者安装时均调用 `HookRuntimeRegistry.markResolved`；实际命中时 `Telemetry.noteHookHit` 首次推进 ACTIVE。
 - 现有原有 42 个配置 key 未改名或删除；新增 key 仅追加。

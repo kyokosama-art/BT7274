@@ -38,6 +38,7 @@ import com.bt7274.hooks.RemoveSelectedMediaHook
 import com.bt7274.hooks.RemoveShareLimitHook
 import com.bt7274.hooks.ShowAccurateGaggedTimeHook
 import com.bt7274.hooks.SortAtListHook
+import com.bt7274.hooks.SystemEmojiHook
 import com.bt7274.hooks.TimEntryHook
 import com.bt7274.hooks.TimProfileSelectableHook
 import com.bt7274.hooks.TroopTitleUnlockHook
@@ -152,6 +153,9 @@ class HookEntry : IXposedHookLoadPackage {
             // 与其余 AIO 发送模块同处 isMain 块：仅在 TIM 主进程安装；类/方法缺失由 Telemetry.runHook 记录 ERROR。
             if (Config.disableBigEmoji) {
                 Telemetry.runHook("disable_big_emoji", "mod:bigemoji", proc) { DisableBigEmojiHook.install(cl) }
+            }
+            if (Config.systemEmoji) {
+                Telemetry.runHook("system_emoji", "mod:sysemoji", proc) { SystemEmojiHook.install(cl) }
             }
             if (Config.noSeqHint) {
                 Telemetry.runHook("no_seq_hint", "mod:noseq", proc) { NoSeqHintHook.install(cl) }

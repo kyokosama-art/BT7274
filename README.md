@@ -30,7 +30,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 > **当前版本 5.2.0（UI 2.0 优化版）**：按《BT7274 UI 2.0 优化任务书 v5.1.2》完成 Phase A–G 精修：首页/顶栏/目标卡压缩，配置与运行状态分行；底部导航减重、图标 22dp、选中胶囊统一；功能分类计数口径明确、风险文字胶囊、详情真实运行状态（修复固定「待检查」假文案）与 key/当前值/默认值；规则中心自定义规则停用/启用（`#` 注释兼容原格式）、优先级、删除确认；诊断事件搜索、SKIPPED 语义、清空确认、复制聚合报告；设置 Monet 开启时禁用色板并明确提示；补齐 `app/libs` Xposed stub 使 Gradle `assembleRelease` 可构建。Hook/Config key/默认值/RuleEngine/备份/遥测协议保持兼容。详见 `docs/OPTIMIZATION_AUDIT.md` 与 `docs/OPTIMIZATION_PHASE_B…G.md`。
 >
-> **Flagship Evolution 工程阶段**：已加入 Hook Runtime 生命周期/ACTIVE 证据链、配置依赖归一化、TIM 兼容引擎、安全 Updater（SHA-256 + 固定发布证书）、首页/诊断兼容状态、NoSeq 与精确未读默认关闭原型及阶段文档。2026-12-29 Android 17 真机修复了 LSPosed 新管理器偏好重定向导致的 Provider 配置同步问题（`a49284a`）；精确未读在已核实 `QUIBadge/widget.b.a` 路径上报 ACTIVE，NoSeq 真实 `sendStatus==3` 场景由用户自行验证（代理不再复测）。应用内图标已改用 TDesign Icons：未选中 outline/描边，选中 filled/填充。当前仍为候选状态，未正式发布；状态与未验证项见 `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`、`docs/testing/DEVICE_VERIFICATION_2026-12-29.md` 与 `docs/engineering/QUALITY_BASELINE.md`。
+> **Flagship Evolution 工程阶段**：已加入 Hook Runtime 生命周期/ACTIVE 证据链、配置依赖归一化、TIM 兼容引擎、安全 Updater（SHA-256 + 固定发布证书）、首页/诊断兼容状态、NoSeq / 精确未读 / 强制系统 Emoji（D-07）默认关闭原型及阶段文档。2026-12-29 Android 17 真机修复了 LSPosed 新管理器偏好重定向导致的 Provider 配置同步问题（`a49284a`）；精确未读在已核实 `QUIBadge/widget.b.a` 路径上报 ACTIVE，NoSeq 真实 `sendStatus==3` 场景由用户自行验证（代理不再复测）。应用内图标已改用 TDesign Icons：未选中 outline/描边，选中 filled/填充。当前仍为候选状态，未正式发布；状态与未验证项见 `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`、`docs/testing/DEVICE_VERIFICATION_2026-12-29.md` 与 `docs/engineering/QUALITY_BASELINE.md`。
 
 ## ✨ 功能
 
@@ -113,7 +113,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * 底部导航 5 项使用成对状态：未选中为 outline/描边版本，选中为同语义 filled/填充版本，保留主题 tint 与无障碍标签；Miuix / Material 两套风格共用同一套图标资源。
 
 <details>
-<summary><b>📦 查看 Hook 模块（当前注册 36 个，完整列表以功能中心/FeatureRegistry 为准）</b></summary>
+<summary><b>📦 查看 Hook 模块（当前注册 37 个，完整列表以功能中心/FeatureRegistry 为准）</b></summary>
 
 | # | 模块 | 作用 | 默认 |
 |---|---|---|---|
@@ -153,6 +153,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 | ㉞ | `DisableBigEmojiHook` | 关闭普通发送中的大号 Emoji（Prototype 1，用户已真机验收） | 关 |
 | ㉟ | `NoSeqHintHook` | 对 `sendStatus==3` 消息显示“这条消息可能未成功发送”本地提示（真实场景由用户自行验证） | 关 |
 | ㊱ | `ExactUnreadCountHook` | 对已核实 `QUIBadge/widget.b.a` 路径显示完整未读整数（代理 Android 17 真机通过） | 关 |
+| ㊲ | `SystemEmojiHook` | 强制系统 Emoji：文本渲染阶段让 QQ 表情编码走系统字形 fallback（D-07，默认关闭；真机视觉矩阵待补） | 关 |
 
 </details>
 

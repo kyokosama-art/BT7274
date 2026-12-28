@@ -7,9 +7,9 @@
 
 | 检查 | 命令 | 结果 | 日志 |
 |---|---|---|---|
-| JVM 单元测试 | `./gradlew :app:testReleaseUnitTest :app:assembleRelease --rerun-tasks` | BUILD SUCCESSFUL；97 tests / 0 failures / 0 errors / 0 skipped | `work/round3/tdesign_filled_test_build.log` 与测试 XML（14 个文件） |
-| Android Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL；0 errors / 184 warnings | `work/round3/tdesign_filled_lint.log` |
-| Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL；生成 unsigned APK，SHA-256 `3136EDF0...` | `work/round3/tdesign_filled_test_build.log` |
+| JVM 单元测试 | `./gradlew :app:testReleaseUnitTest :app:assembleRelease --rerun-tasks` | BUILD SUCCESSFUL；99 tests / 0 failures / 0 errors / 0 skipped | `work/round3/systememoji_test_build.log` 与测试 XML（15 个文件） |
+| Android Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL；0 errors / 184 warnings | `work/round3/systememoji_lint.log` |
+| Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL；生成 unsigned APK，SHA-256 `FA7132C0...` | `work/round3/systememoji_test_build.log` |
 
 本轮新增/修改测试覆盖：
 
@@ -18,8 +18,9 @@
 - `TimCompatibilityTest`（5）：官方 TIM 4.1.0/4050 + 官方签名 SUPPORTED；错误包名/低 SDK/其它版本 UNSUPPORTED；版本匹配但签名未验证 PARTIAL；功能评估。
 - `ConfigCompatibilityTest`（7）：依赖缺失 BLOCKED/VERIFIED；潜在冲突仅提示；组合评估；`enforceDependencies` 只关闭违例子项并链式收敛。
 - `NoSeqHintPolicyTest`（3）：启用且 sendStatus==3 才显示；关闭不显示；其它状态不误报。
-- `FeatureRegistrySanityTest`（6）：36 模块/44 开关唯一、分类与双向引用、依赖存在且无环、默认关闭项/HIGH 风险默认关闭、standaloneEntry 契约。
+- `FeatureRegistrySanityTest`（6）：37 模块/45 开关唯一、分类与双向引用、依赖存在且无环、默认关闭项/HIGH 风险默认关闭、standaloneEntry 契约。
 - `ExactUnreadCountPolicyTest`（4）：>99 精确文本、关闭保持、≤99 不变、上限提升开关。
+- `SystemEmojiPolicyTest`（2）：关闭保持原映射、开启返回 `-1` 系统字形 fallback。
 - 既有 `security.*` 49 项与 `DisableBigEmojiPolicyTest` 9 项全部回归通过。
 
 ### Android 17 真机补充（2026-12-29）
@@ -49,7 +50,7 @@
 
 当前可验证的工程稳定性结论仅限：
 
-- 97 项 JVM 测试全部通过（最终复跑）；
+- 99 项 JVM 测试全部通过（最终复跑）；
 - Release Lint 无 error（184 warnings 基线）；
 - Release unsigned 构建成功；
 - 新增 Runtime/Updater/兼容/配置策略的纯逻辑测试通过。

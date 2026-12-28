@@ -2,6 +2,7 @@
 
 > 代码基线：`a49284a317e558ee062e35f8d060b1ba1120ace3`（`fix: sync config provider before hook install on Android 17`）。
 > 本轮只记录真实设备证据；未修改版本号，不把未触发的路径写成已验证。
+> 注：本记录完成于 D-07 `systemEmoji` 默认关闭原型加入之前，当时注册表为 36 个 Hook / 44 个配置项；当前注册表已扩展为 37/45，新增项默认关闭，不影响本记录中的历史快照。
 
 ## 1. 环境
 

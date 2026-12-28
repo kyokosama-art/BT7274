@@ -1,8 +1,8 @@
-# BT7274 UI 2.0 设计规格 — Flagship Evolution 阶段 F
+﻿# BT7274 UI 2.0 设计规格 — Flagship Evolution 阶段 F
 
 > **文档性质**：阶段 F 设计规格（现状审计 + 目标设计 + 渐进式落地建议），**不是实现完成报告**。文中未标“已实现”的内容均为规划。
 >
-> **代码基线**：`round3/engineering-excellence` 工作区。文档主要核对时 `FeatureRegistry` 为 34 个 Hook 模块 / 42 个布尔配置项；后续并行新增 `no_seq_hint`/`noSeqHint` 与 `exact_unread_count`/`exactUnreadCount` 后当前为 **36 个 Hook 模块 / 44 个布尔配置项**（`debugLog` 仍是不绑定 Hook 的独立配置项）。正文按 34/42 基线描述，新增项按实际动态计数理解；本文档是并行工作流之一，工作树中的其他阶段改动在编写期间继续进入（见 §0.5）；**行号以函数名/章节定位为准，可能因并行改动有数行偏移**。
+> **代码基线**：`round3/engineering-excellence` 工作区。文档主要核对时 `FeatureRegistry` 为 34 个 Hook 模块 / 42 个布尔配置项；后续并行新增 `no_seq_hint`/`noSeqHint` 与 `exact_unread_count`/`exactUnreadCount` 后当前为 **37 个 Hook 模块 / 45 个布尔配置项**（`debugLog` 仍是不绑定 Hook 的独立配置项）。正文按 34/42 基线描述，新增项按实际动态计数理解；本文档是并行工作流之一，工作树中的其他阶段改动在编写期间继续进入（见 §0.5）；**行号以函数名/章节定位为准，可能因并行改动有数行偏移**。
 >
 > **编写边界**：本文件只新增 `docs/design/BT7274_UI2_DESIGN_SPEC.md`；不修改源码、现有文档、测试或构建文件；不提交。本文所有“后续实现”均为待立项建议，不代表本次已改动。
 >
@@ -50,7 +50,7 @@
 | `docs/UI_DESIGN_SYSTEM.md` §4.1 / §4.3 的参考色 | fallback seed `#4B9B91`；深色 `#101113`、浅色 `#F5F5F7` | `ThemeManager` 实际背景 `#0D0F10`（深）/ `#F5F6F5`（浅）；`seed=0` 且非 Monet 时 primary 为 `#8BCBC1`（深）/ `#397F76`（浅） | 以 §6.3 代码实际值为唯一基准 |
 | `docs/OPTIMIZATION_FINAL_REPORT.md` | v5.2.0 真机回归、33/41 | 当前工作树 34/42，且 DisableBigEmoji 改动未提交 | 历史真机结果不等于当前构建已验证；本阶段未做任何构建或真机测试 |
 | `DiagnosticsStore.kt` L33 注释 | “已生效配置快照（41 项布尔值）” | `Config.snapshot()` 实际 42 项 | 仅注释过期；行为按 map 动态读取 |
-| `FeatureRegistry.kt` L10 注释 | 提到 `FeatureRegistrySanity` 校验 34/42 | 后续并行新增 `FeatureRegistrySanityTest` 6 项，现校验 36/44 结构、引用、依赖与默认关闭集合 | 已补基础契约测试；备份/导入/预设 UI 集成仍无自动化覆盖 |
+| `FeatureRegistry.kt` L10 注释 | 提到 `FeatureRegistrySanity` 校验 34/42 | 后续并行新增 `FeatureRegistrySanityTest` 6 项，现校验 37/45 结构、引用、依赖与默认关闭集合 | 已补基础契约测试；备份/导入/预设 UI 集成仍无自动化覆盖 |
 
 ### 0.4 并行工作流的时点说明
 

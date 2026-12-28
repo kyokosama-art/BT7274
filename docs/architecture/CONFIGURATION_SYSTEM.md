@@ -1,12 +1,12 @@
-# BT7274 配置系统、依赖与预设设计（阶段 C）
+﻿# BT7274 配置系统、依赖与预设设计（阶段 C）
 
 > **文档状态：设计稿（现状核对 + 阶段 C 建议）。** 当前工作树已有并行落地的纯逻辑种子 `config/ConfigCompatibility.kt` 与 `compat/TimCompatibility.kt`（见 §1.6）；其中 TIM 环境引擎已用于首页 TIM 目标卡与诊断页 `runDiagnosis()`，`ConfigCompatibility` 已用于诊断页的显式依赖检查、预设 `applyPreset` 和备份导入 `planBackup/applyBackup` 的依赖归一化（命中父依赖缺失的子项会被关闭且预览提示）；Hook 安装链路已在 `Application.attachBaseContext` 后接入经认证的 Provider 布尔快照同步（修复 Android 17 / LSPosed 新管理器偏好重定向），但 `BackupManager.parse` 本身与配置迁移完整管线尚未接入。除明确标注“现状”及 §1.6 的内容外，本文的统一 `ConfigCatalog`/类型校验器、完整预设管线、六预设、用户自定义、迁移与回滚、批量变更记录均为**建议，尚未实现**；本次只新增本文件，不修改源码、现有文档、测试或构建文件。
 >
 > - 仓库：`work/ui2_stage2/bt7274-ui20`
 > - 分支：`round3/engineering-excellence`（HEAD `4198625`；行号按撰写时当前工作树核对）
 > - 源码路径约定：下文 `Config.kt` 等源码文件均位于 `app/src/main/java/com/bt7274/`；文档文件位于仓库根目录下 `docs/`。
-> - 计数口径：文档基线为 **34 个 Hook 模块 / 42 个布尔开关 / 3 个链接字符串**；后续并行新增 `no_seq_hint`/`noSeqHint` 与 `exact_unread_count`/`exactUnreadCount` 后当前为 **36 个模块 / 44 个布尔开关**（原有 42 key 未改名/删除）。`docs/ROUND3_STAGE1_AUDIT.md` 的 33/41 是更早快照，不当作现状；正文表格按 34/42 基线说明，新增项按此注记理解。
-> - Android 17 真机补充（2026-12-29）：LSPosed 新管理器将 App 偏好重定向到 apexdata，TIM 内 `XSharedPreferences` 读到默认值（38/44）；修复 `a49284a` 由 `ConfigProvider` 新增受同一认证策略保护的只读 `config` 方法返回 44 个布尔开关，`HookEntry` 先同步再安装。真机 `providerConfig=true`、快照 41/44、`exact_unread_count` ACTIVE；详见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
+> - 计数口径：文档基线为 **34 个 Hook 模块 / 42 个布尔开关 / 3 个链接字符串**；后续并行新增 `no_seq_hint`/`noSeqHint` 与 `exact_unread_count`/`exactUnreadCount` 后当前为 **37 个模块 / 45 个布尔开关**（原有 42 key 未改名/删除）。`docs/ROUND3_STAGE1_AUDIT.md` 的 33/41 是更早快照，不当作现状；正文表格按 34/42 基线说明，新增项按此注记理解。
+> - Android 17 真机补充（2026-12-29）：LSPosed 新管理器将 App 偏好重定向到 apexdata，TIM 内 `XSharedPreferences` 读到默认值（38/44）；修复 `a49284a` 由 `ConfigProvider` 新增受同一认证策略保护的只读 `config` 方法返回 45 个布尔开关，`HookEntry` 先同步再安装。真机 `providerConfig=true`、快照 41/44、`exact_unread_count` ACTIVE；详见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
 
 ---
 
@@ -92,7 +92,7 @@ TIM 进程（HookEntry / Config / LinkRouter）
 - 旧 UI/备份/预设链路没有跨 key 的依赖闭合校验、互斥/冲突规则执行，也没有接入每功能的环境/版本检查（并行新增的纯逻辑种子见 §1.6，尚未接线）；
 - 备份导入不调用 `RuleEngine`/依赖图/版本检查，也不验证 42 项是否齐全；
 - 预设只靠 `defaultOn/LOW/category` 过滤，不显式检查 `dependsOn`、冲突或 TIM 版本；
-- 后续并行工作已新增 `FeatureRegistrySanityTest`（6 项），覆盖当前 36/44 计数、id/key 唯一、分类与双向引用、依赖存在且无环、默认关闭项与 HIGH 风险默认关闭、standaloneEntry 契约；仍不覆盖备份/导入、预设 UI 行为或迁移/回滚集成。
+- 后续并行工作已新增 `FeatureRegistrySanityTest`（6 项），覆盖当前 37/45 计数、id/key 唯一、分类与双向引用、依赖存在且无环、默认关闭项与 HIGH 风险默认关闭、standaloneEntry 契约；仍不覆盖备份/导入、预设 UI 行为或迁移/回滚集成。
 
 ### 1.4 导入/导出、预设与变更记录现状
 
@@ -121,7 +121,7 @@ TIM 进程（HookEntry / Config / LinkRouter）
 ### 1.5 与旧审计文档的关系
 
 - `docs/ROUND2_FINAL_VERIFICATION.md:5,130,164` 确认 Round 2 未修改 Config key/默认值/备份格式，且回退无需 prefs 迁移；这是阶段 C 必须保持的兼容性基线。
-- `docs/ROUND3_STAGE1_AUDIT.md:545-552` 的“33 模块/41 开关”是较早工作树快照；文档基线为 34/42，后续新增 `no_seq_hint`/`exact_unread_count` 后当前为 36/44。后续已补 `FeatureRegistrySanityTest`（6 项）；备份/导入、预设 UI 行为仍缺少自动化集成测试。
+- `docs/ROUND3_STAGE1_AUDIT.md:545-552` 的“33 模块/41 开关”是较早工作树快照；文档基线为 34/42，后续新增 `no_seq_hint`/`exact_unread_count` 后当前为 37/45。后续已补 `FeatureRegistrySanityTest`（6 项）；备份/导入、预设 UI 行为仍缺少自动化集成测试。
 - 当前文件里仍有几处旧计数注释：`BackupManager.kt:12`（“41 个”）、`ConfigProvider.kt:34`（“41 个已知开关”）、`DiagnosticsStore.kt:33`（“41 项布尔值”）。本文件不修改这些源码注释，只把它们列为阶段 C 的文档/校验漂移风险。
 
 ### 1.6 已落地的纯策略与接线边界（ConfigCompatibility 未接入主链路；TimCompatibility 仅接首页展示）
@@ -602,7 +602,7 @@ data class ConfigChangeV2(
 
 ### 8.1 当前实现风险（只读核对结论）
 
-1. **默认值/key 双写与校验**：默认值在 `Config.kt` 和 `FeatureRegistry.kt` 各有一份；已新增 `FeatureRegistrySanityTest` 校验当前 36/44 结构、默认关闭集合与依赖无环，但仍不直接断验 `Config` 字段与 registry 默认值逐项一致（需后者在 JVM 可加载或抽纯目录）；旧计数注释（`ConfigProvider.kt:34`、`BackupManager.kt:12`、`DiagnosticsStore.kt:33`）和部分预设文案仍需后续同步。
+1. **默认值/key 双写与校验**：默认值在 `Config.kt` 和 `FeatureRegistry.kt` 各有一份；已新增 `FeatureRegistrySanityTest` 校验当前 37/45 结构、默认关闭集合与依赖无环，但仍不直接断验 `Config` 字段与 registry 默认值逐项一致（需后者在 JVM 可加载或抽纯目录）；旧计数注释（`ConfigProvider.kt:34`、`BackupManager.kt:12`、`DiagnosticsStore.kt:33`）和部分预设文案仍需后续同步。
 2. **读取异常可能造成半份配置**：`Config.kt:132-184` 的宽 `try` 包住 45 次读取；若中途类型错误/异常，前面赋值已生效、后面保持旧值。该行为由代码直接可见，尚无对应单测或真机日志证明实际触发概率；建议按 §2.7 改成隔离读取后再发布。
 3. **导入不评估依赖/冲突/版本**：`BackupManager.kt:73-135` 只做结构/类型/枚举检查，`MainActivity.kt:1868-1916` 直接预览后进入 `applyBackup`；可导入“子项开、父项关”的组合，得到保存值但运行时不生效；链接语义错误也不在导入时被 `RuleEngine` 拦截。
 4. **部分导入会被当作完成**：`parse` 在字段错误/缺失 section 时仍返回 `data`（`BackupManager.kt:131-134`），`applyBackup` 随后一次写入并可显示“导入完成”（`MainActivity.kt:1949-1977`）；目前只显示错误数量，没有强制确认“接受部分导入”。实现新校验器时需保留旧格式兼容，但应让部分导入行为显式。

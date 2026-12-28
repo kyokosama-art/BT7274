@@ -17,7 +17,7 @@
 | Android 14 (34) | 通过 | 纯 JVM | 通过 | **未验证** | targetSdk 34 编译配置 |
 | Android 15 (35) | 通过（compileSdk 35） | 纯 JVM | 通过 | **未验证** | 未做真机运行测试 |
 | Android 16 (36) | 未验证 | 纯 JVM（不依赖 API 分支） | 通过 | **未验证** | 当前无对应设备/模拟器验证记录 |
-| Android 17 (37) | 通过（compileSdk 35） | 97 项通过 | 通过（0 errors / 184 warnings） | **部分通过** | Xiaomi 25102RKBEC / LSPosed 2.2.3 / KernelSU：官方 TIM 识别、Provider 配置同步、精确未读 ACTIVE + 完整徽标、底栏隐藏优先；NoSeq 真实 status=3 由用户自行验证（代理未复测）；Updater 未测。见 `DEVICE_VERIFICATION_2026-12-29.md` |
+| Android 17 (37) | 通过（compileSdk 35） | 99 项通过 | 通过（0 errors / 184 warnings） | **部分通过** | Xiaomi 25102RKBEC / LSPosed 2.2.3 / KernelSU：官方 TIM 识别、Provider 配置同步、精确未读 ACTIVE + 完整徽标、底栏隐藏优先；NoSeq 真实 status=3 由用户自行验证（代理未复测）；Updater 未测。见 `DEVICE_VERIFICATION_2026-12-29.md` |
 
 “构建/编译通过”仅表示 Gradle 编译/Lint 配置层面；不等于真机运行通过。
 
