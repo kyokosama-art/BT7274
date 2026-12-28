@@ -39,7 +39,7 @@ class TelemetryPayloadValidator(
 
         val LINK_KEYS = setOf("linkPkgBili", "linkPkgXhs", "linkOpenRules")
         val ALLOWED_KINDS = setOf("heartbeat", "hook", "init", "config", "applied")
-        val ALLOWED_HOOK_STATUSES = setOf("INSTALLED", "MISS", "ERROR", "SKIPPED")
+        val ALLOWED_HOOK_STATUSES = setOf("INSTALLED", "ACTIVE", "DEGRADED", "UNSUPPORTED", "MISS", "ERROR", "SKIPPED")
 
         private val HEARTBEAT_FIELDS = setOf("kind", "ts", "proc", "pid", "moduleVersion", "timVersionName", "timVersionCode")
         private val EVENT_FIELDS = setOf("kind", "ts", "moduleId", "hookTag", "proc", "status", "message")

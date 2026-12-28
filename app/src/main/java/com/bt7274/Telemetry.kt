@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Process
 import com.bt7274.security.ReportOutcome
 import com.bt7274.security.ReportProtocol
+import com.bt7274.runtime.HookLifecycle
+import com.bt7274.runtime.HookRuntimeRegistry
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
@@ -31,6 +33,7 @@ object Telemetry {
 
     private val queue = ConcurrentLinkedQueue<String>()
     private val currentModule = ThreadLocal<String?>()
+    private val activeReported = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "BT7274-telemetry").apply { isDaemon = true }
     }
@@ -170,11 +173,15 @@ object Telemetry {
     fun runHook(moduleId: String, tag: String, procName: String, block: () -> Unit) {
         val prev = currentModule.get()
         currentModule.set(moduleId)
+        HookRuntimeRegistry.markResolving(moduleId)
+        HookRuntimeRegistry.markInstalling(moduleId)
         try {
             block()
+            HookRuntimeRegistry.markInstalled(moduleId)
             reportHook(moduleId, tag, procName, "INSTALLED", "Hook 安装流程完成")
         } catch (t: Throwable) {
             val msg = "${t.javaClass.simpleName}: ${t.message}"
+            HookRuntimeRegistry.markFailed(moduleId, t)
             L.log("$tag MISS: $msg")
             reportHook(moduleId, tag, procName, "ERROR", msg)
         } finally {
@@ -185,7 +192,29 @@ object Telemetry {
     /** 供 L.safe 在 catch 中调用；只归属到当前正在 runHook 的模块。 */
     fun reportMiss(tag: String, message: String) {
         val moduleId = currentModule.get() ?: return
+        HookRuntimeRegistry.markDegraded(moduleId, "$tag: $message")
         reportHook(moduleId, tag, proc.ifEmpty { "?" }, "MISS", message)
+    }
+
+    /**
+     * 轻量运行命中记录：先在进程内推进 Runtime 状态；只有从 INSTALLED/其它非 ACTIVE 状态
+     * 首次推进到 ACTIVE 时，才向面板上报一次 ACTIVE（每个进程每模块最多一次），避免逐消息 IO。
+     */
+    fun noteHookHit(moduleId: String, tag: String = "runtime:hit") {
+        if (moduleId.isEmpty()) return
+        val before = HookRuntimeRegistry.snapshot(moduleId).lifecycle
+        HookRuntimeRegistry.recordHit(moduleId)
+        val after = HookRuntimeRegistry.snapshot(moduleId).lifecycle
+        if (before != HookLifecycle.ACTIVE && after == HookLifecycle.ACTIVE && activeReported.add(moduleId)) {
+            reportHook(moduleId, tag, proc.ifEmpty { "?" }, "ACTIVE", "首次运行命中（原方法实际执行证据）")
+        }
+    }
+
+    /** 显式声明当前环境不支持该模块（只允许运行期确实确认版本/目标不兼容时调用）。 */
+    fun reportUnsupported(moduleId: String, tag: String, reason: String) {
+        if (moduleId.isEmpty()) return
+        HookRuntimeRegistry.markUnsupported(moduleId, reason)
+        reportHook(moduleId, tag, proc.ifEmpty { "?" }, "UNSUPPORTED", reason.take(800))
     }
 
     /** 通用初始化/提示事件。 */

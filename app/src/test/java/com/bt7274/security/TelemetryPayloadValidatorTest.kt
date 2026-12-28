@@ -76,7 +76,7 @@ class TelemetryPayloadValidatorTest {
     }
 
     @Test fun acceptsAllHookStatusesAndKnownModules() {
-        for (s in listOf("INSTALLED", "MISS", "ERROR", "SKIPPED")) ok(hook(status = s))
+        for (s in listOf("INSTALLED", "ACTIVE", "DEGRADED", "UNSUPPORTED", "MISS", "ERROR", "SKIPPED")) ok(hook(status = s))
         ok(hook().put("moduleId", "ark_click").put("hookTag", "mod:ark"))
         ok(hook().put("moduleId", "anti_recall").put("hookTag", "mod:recall-boot"))
         ok(config(key = "identity"))
