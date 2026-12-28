@@ -61,12 +61,12 @@
   - `lintRelease`；
   - 失败也上传日志/测试报告/Lint 报告/APK 的 artifact 策略。
 - `EXPECTED_JVM_TESTS` 已从过期的 47 更新为当前实际值 **97**（后续若新增测试必须同步更新并复核）。
-- **Hosted Runner 验证未完成**：当前本地 clone 没有配置 git remote，也没有推送权限；未向 GitHub 推送、未触发 Hosted Runner，因此不能宣称 CI 已在 GitHub 上通过。用户可在具备推送权限的环境执行：
-  ```bash
-  git remote add origin https://github.com/kyokosama-art/BT7274.git
-  git push origin round3/engineering-excellence
-  ```
-  然后在 GitHub Actions 触发 `BT7274 Android CI`（或创建 PR）并查看 job/artifact 日志。此命令未由代理执行。
+- **Hosted Runner 已实际运行并通过（2026-12-29 北京时间 / 2026-12-28T16:31:13Z）**：
+  - 已将 `round3/engineering-excellence` 推送到 `git@github.com:kyokosama-art/BT7274.git`，触发 `BT7274 Android CI`；
+  - 运行 [52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)，head `7ba79bc834b7c37e035e43230db0d495ea3d27e1`，结论 **success**；
+  - JVM 测试、测试数量/结果校验、unsigned Release 构建、APK 检查、Lint 全部通过，artifact `bt7274-stage2-ci-52336815658-1` 已上传；
+  - 首次运行曾因 `android-actions/setup-android@v3`（Node20 强制 Node24）失败，改用 `@v4` 后重跑通过；
+  - 该成功仅覆盖只读 unsigned CI，不包含正式签名、Release 发布或真机测试。
 
 ## 5. 已知技术债务
 
@@ -87,7 +87,6 @@
 
 ## 7. 尚未验证事项
 
-- GitHub Hosted Runner 上的 CI 结果（无 remote/推送权限）。
 - Updater 在真实 GitHub Release 上的摘要获取、重定向、签名比对、系统安装器/未知应用权限流程。
 - Android 8–16 的签名读取分支（API 26–27 GET_SIGNATURES vs 28+ GET_SIGNING_CERTIFICATES）。
 - Hook Runtime 其余 Hook 的命中证据/解析/UNSUPPORTED 接入；多进程历史事件聚合 UX 与测试。

@@ -30,13 +30,13 @@
 
 ## 3. 各阶段完成度
 
-### 阶段 A：工程质量与 CI —— 本地完成，Hosted Runner 未验证
+### 阶段 A：工程质量与 CI —— 本地与 GitHub Hosted Runner 均通过
 
 - 修复 `lintRelease` 唯一 error（`QueryAllPackagesPermission` 定向抑制），本地 `lintRelease` BUILD SUCCESSFUL：**0 errors / 179 warnings**。
 - CI 工作流已核对，`EXPECTED_JVM_TESTS` 更新为实际 **97**；保留测试 XML 总数/失败/跳过断言、unsigned APK 检查、Lint、artifact 保留策略。
 - CI 增加拒绝跟踪签名密钥/`local.properties`/APK 的检查；`.gitignore` 增加 `*.jks`、`*.keystore`、`keystore.properties`。
 - 建立 `docs/engineering/QUALITY_BASELINE.md`。
-- **未完成**：当前 clone 无 git remote/推送权限，未在 GitHub Hosted Runner 实跑；不得宣称 CI 完整验收。
+- **Hosted Runner 已通过**：分支已推送至 `origin/round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658) 在 head `7ba79bc834b7c37e035e43230db0d495ea3d27e1` 上结论 success，JVM 测试/计数、unsigned Release、APK 检查、Lint 全通过并上传 artifact。首次因 setup-android v3/Node24 失败，已用 v4 修复重跑。CI 仍只覆盖只读 unsigned 验证，不含正式签名发布或真机。
 
 ### 阶段 B：Hook Runtime —— 核心框架与首条跨进程 ACTIVE 链路落地，逐 Hook 接入未完成
 
@@ -101,12 +101,12 @@
 | Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 179 warnings |
 | Release 构建 | BUILD SUCCESSFUL；unsigned APK 生成 |
 | unsigned APK 验证 | 包名/versionCode/versionName/minSdk/targetSdk 正确；apksigner 预期 `DOES NOT VERIFY` |
-| Hosted Runner | **未完成**（无 git remote/推送权限） |
+| Hosted Runner | **通过**：[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)，head `7ba79bc`，success；只覆盖只读 unsigned CI |
 | 真机（新 Runtime/Updater/兼容/UI） | **未验证** |
 
 ## 5. 已知问题 / 未验证事项
 
-1. Hosted GitHub Actions 未实际运行；CI 仅本地等效步骤通过。
+1. Hosted GitHub Actions 已验证通过（run 52336815658）；正式签名/Release 发布 job 仍未实现。
 2. 真机不可用/未连接，新模块没有运行时 Hook 命中、Updater 安装器/签名分支、Android 8–16 矩阵证据。
 3. 阶段 D NoSeq（D-01）与精确未读（D-02）已实现默认关闭原型并通过 JVM 策略测试，但无真机布局/高频/视觉验证；阶段 D 不能计入已验证新功能。
 4. 跨进程 ACTIVE 已支持状态与 DisableBigEmoji/NoSeqHint 命中链，但其余 Hook 尚未接入命中证据；多数模块仍显示已安装未确认命中。
@@ -124,7 +124,7 @@
 
 正式发布前必须补齐：
 
-1. 用户授权推送并验证真实 GitHub Hosted Runner CI；测试断言已更新为 97。
+1. ~~推送并验证真实 GitHub Hosted Runner CI~~：已完成（run 52336815658 success，head `7ba79bc`）；后续提交仍需重新观察 CI。
 2. 真机验证 Updater 摘要/签名/安装器、Android 8–16 兼容矩阵、Runtime/UI 行为。
 3. 真机验证 NoSeq 提示与精确未读的高频/布局/隐藏优先级，再决定后续 TIM 功能；未真机验证前不计入完成。
 4. 继续把运行时命中/解析/UNSUPPORTED 证据接入其余关键 Hook，并补齐多进程/历史事件 UI 可信度测试；配置冲突策略已接入诊断/预设/导入，仍待导入解析器级迁移。

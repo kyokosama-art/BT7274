@@ -13,6 +13,7 @@
 > - 已改造 `GitHubUpdater.kt`：API/校验和请求与 APK 下载均手工限制重定向（最多 5 跳，每跳 HTTPS+白名单）、响应大小上限 2 MiB、APK 上限 100 MiB、`downloadApk` 要求 expected SHA-256 并校验、`.part` 失败清理；`checkLatest` 支持 asset `digest` 及 `SHA256SUMS`/`SHA256SUMS.txt`/`checksums.txt`/`<apk>.sha256` 附件；`validateDownloadedApk` 校验大小、SHA-256、包名、versionName、versionCode 和**固定发布证书指纹** `9ac4b32d...`（当前安装签名与下载 APK 签名都必须命中该指纹）。
 > - `MainActivity` 更新流程已拒绝缺少摘要的 Release，下载/校验传入摘要，缺失或失败不进入安装器；下载/安装流程的 Android 真机验证仍**未完成**。
 > - `.gitignore` 已增加 `*.jks`、`*.keystore`、`keystore.properties`；CI 新增检查拒绝被 Git 跟踪的签名密钥、`local.properties` 或 APK 文件。
+> - **Hosted Runner 实证（2026-12-29）**：SSH origin 已配置并推送 `round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`）成功，JVM 测试/计数、unsigned Release、APK 检查、Lint 全部通过并上传 artifact。首次因 setup-android v3/Node24 失败，已切至 v4 修复重跑；正式签名/Release 发布 job 仍未实现。
 > - 仍待完成：固定指纹更新/轮换流程的用户确认、Hosted Runner 上真实 Release 验证、Android 8–16/26–35 真机矩阵、签名发布 job（当前仍不签名/不发布）。本文件其余设计/验收矩阵保留作为完整验收依据。
 
 ## 0. 结论摘要

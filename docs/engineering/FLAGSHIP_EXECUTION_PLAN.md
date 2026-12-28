@@ -39,7 +39,7 @@
 - [x] `lintRelease` 本地通过（0 errors / 179 warnings，见质量基线）。
 - [x] 按最终测试总数更新 `EXPECTED_JVM_TESTS` 并记录（当前实际 97）。
 - [x] 创建 `docs/engineering/QUALITY_BASELINE.md`（随最终数字更新）。
-- [ ] Hosted Runner 验证：当前 clone 无 remote、无推送权限，无法真实触发 GitHub Hosted Runner；必须保持“未完成”并给出用户命令。
+- [x] Hosted Runner 验证：已配置 SSH origin 并推送 `round3/engineering-excellence`；GitHub Actions run 52336815658（head 7ba79bc）success，JVM 测试/计数、unsigned Release、APK 检查、Lint 全通过并上传 artifact。
 
 ### 阶段 B：Hook Runtime 管理系统
 - [x] 新增纯 Kotlin `HookLifecycle`、`HookRuntimeState`、`HookRuntimeRegistry`（`runtime/HookRuntime.kt`）与 6 项 JVM 测试。
@@ -76,7 +76,7 @@
 - [x] `MainActivity` 更新流程接入摘要校验，缺失摘要时拒绝下载/安装。
 - [x] `docs/engineering/RELEASE_PIPELINE.md`（并行文档任务产出/核对，顶部已加实际实现状态更新）。
 - [ ] 真机验证更新下载/拒绝错误签名/缺摘要/超大/重定向（未执行前标记未验证）。
-- [ ] Hosted Runner 发布流水线因无 remote 未验证。
+- [ ] 正式签名发布 job 尚未实现/未验证（PR/分支只读 unsigned CI 已验证通过）。
 
 ### 阶段 H：兼容性、稳定性与自动化测试
 - [x] `docs/testing/COMPATIBILITY_MATRIX.md`
@@ -87,7 +87,7 @@
 ### 阶段 I：旗舰版整合与最终验收
 - [ ] `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`
 - [ ] 复核 Round 2 安全机制、Prototype 1、CI/Lint/测试/构建/签名/哈希、文档一致性。
-- [ ] 报告剩余外部阻塞：无 git remote/推送权限（Hosted Runner 未验证）、真机环境限制等。
+- [ ] 报告剩余外部阻塞：真机/Android 矩阵未验证、其余 TIM 功能/协议扩展/正式发布需用户决策等。
 
 ## 4. 风险评估
 
@@ -99,5 +99,5 @@
 | 新增测试导致 CI EXPECTED_JVM_TESTS 不同步 | 中/中 | 最终以 JUnit XML 总数为准更新，并本地运行 CI 的计数脚本核对 |
 | 修改 MainActivity 大文件引入回归 | 中/高 | 仅做小范围文案/流程改动；不整体重构；每次编译与测试 |
 | Lint 179 warnings 掩盖新错误 | 中/中 | 记录基线分类；CI 仍以 `lintRelease` 退出码为准；后续按阶段减少关键类别 |
-| 无 remote 导致 Hosted Runner 无法验证 | 确定/高 | 不推送；交付用户可执行命令并明确未完成，不计入 CI 完整验收 |
+| Hosted Runner / origin 推送 | 已缓解 | SSH origin 已配置，分支已推送，只读 CI run 52336815658 通过；正式发布仍需独立签名 job |
 | 真机不可用/设备断开 | 高/高 | 明确静态/JVM 与真机边界；Prototype 1 仅按用户确认记录为已验收；不伪造动态结果 |

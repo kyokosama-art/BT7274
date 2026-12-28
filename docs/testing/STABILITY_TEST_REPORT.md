@@ -31,7 +31,7 @@
 
 ## 3. 未执行项目（必须明确）
 
-1. **Hosted Runner**：无 git remote/推送权限；未在 GitHub Actions 实际运行。CI 工作流已更新 `EXPECTED_JVM_TESTS=97`，但“完整 CI 验收”未完成。
+1. **Hosted Runner**：已通过 SSH origin 推送分支并实际运行 [run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`），结论 **success**：JVM 测试/计数、unsigned Release 构建、APK 检查、Lint 全部通过并上传 artifact。首次因 setup-android v3/Node24 失败，已改用 v4 修复重跑。该结果只覆盖只读 unsigned CI，不包含正式签名/Release 发布或真机测试。
 2. **真机**：当前设备断开/不可用，本轮未取得新 Hook Runtime、Updater、TIM 发送/草稿/转发/调试面板运行日志。Prototype 1 的真机验收由用户确认，不在本轮重测。
 3. **Android 8–16 兼容矩阵**：未逐版本实机/模拟器执行。
 4. **性能测试**：未测 TIM 冷启动、Hook 安装耗时、消息发送耗时、滚动 FPS、内存/CPU、长时间运行；因此不宣称性能提升。
