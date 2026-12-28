@@ -157,8 +157,10 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 </details>
 
 <div align="center">
-  <img src="docs/assets/screenshot-settings.png" width="330" alt="BT7274 设置面板"/>
-  <p>BT7274 设置面板真机截图（历史 Material 风格；当前支持 Miuix / Material 双风格，图标已升级为 TDesign Icons）</p>
+  <img src="docs/assets/screenshot-home-current.png" width="250" alt="BT7274 首页"/>
+  <img src="docs/assets/screenshot-functions-current.png" width="250" alt="BT7274 功能中心"/>
+  <img src="docs/assets/screenshot-settings-current.png" width="250" alt="BT7274 设置"/>
+  <p>Android 17 真机截图（2026-12-29，TDesign Icons；底部导航未选中描边、选中填充）</p>
 </div>
 
 ## 📥 下载
