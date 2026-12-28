@@ -13,7 +13,7 @@
 > - 已改造 `GitHubUpdater.kt`：API/校验和请求与 APK 下载均手工限制重定向（最多 5 跳，每跳 HTTPS+白名单）、响应大小上限 2 MiB、APK 上限 100 MiB、`downloadApk` 要求 expected SHA-256 并校验、`.part` 失败清理；`checkLatest` 支持 asset `digest` 及 `SHA256SUMS`/`SHA256SUMS.txt`/`checksums.txt`/`<apk>.sha256` 附件；`validateDownloadedApk` 校验大小、SHA-256、包名、versionName、versionCode 和**固定发布证书指纹** `9ac4b32d...`（当前安装签名与下载 APK 签名都必须命中该指纹）。
 > - `MainActivity` 更新流程已拒绝缺少摘要的 Release，下载/校验传入摘要，缺失或失败不进入安装器；下载/安装流程的 Android 真机验证仍**未完成**。
 > - `.gitignore` 已增加 `*.jks`、`*.keystore`、`keystore.properties`；CI 新增检查拒绝被 Git 跟踪的签名密钥、`local.properties` 或 APK 文件。
-> - **Hosted Runner 实证（2026-12-29）**：SSH origin 已配置并推送 `round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`）成功，JVM 测试/计数、unsigned Release、APK 检查、Lint 全部通过并上传 artifact。首次因 setup-android v3/Node24 失败，已切至 v4 修复重跑；正式签名/Release 发布 job 仍未实现。
+> - **Hosted Runner 实证（2026-12-29）**：SSH origin 已配置并推送 `round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`）成功，JVM 测试/计数、unsigned Release、APK 检查、Lint 全部通过并上传 artifact。首次因 setup-android v3/Node24 失败，已切至 v4 修复重跑。随后 [`2443b5d`](https://github.com/kyokosama-art/BT7274/commit/2443b5d5630a7d001a657ca9363f57a2572a7bea) 将工作流升级为 Node24 兼容主版本（`actions/checkout@v7`、`actions/setup-java@v6`、`gradle/actions/setup-gradle@v5`、`actions/upload-artifact@v7`，保留 `android-actions/setup-android@v4`），[run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076) 成功且页面无 Node.js 20 弃用告警。正式签名/Release 发布 job 仍未实现。
 > - 仍待完成：固定指纹更新/轮换流程的用户确认、Hosted Runner 上真实 Release 验证、Android 8–16/26–35 真机矩阵、签名发布 job（当前仍不签名/不发布）。本文件其余设计/验收矩阵保留作为完整验收依据。
 
 ## 0. 结论摘要
@@ -431,9 +431,9 @@ Set-Location "<REPO_ROOT>"
 |---|---|---|
 | 触发 | `pull_request`；push 仅 `round3/engineering-excellence`；`workflow_dispatch` | 合并到 `main` 后需另行调整触发范围；当前无 tag 发布触发 |
 | 权限 | `contents: read` | 不能创建 Release；这是当前 PR CI 的正确最小权限 |
-| Runner/环境 | `ubuntu-latest`、JDK 17、Android SDK platform 35/build-tools 35.0.0/platform-tools | 从未在 Hosted Runner 实际运行（无 remote） |
+| Runner/环境 | `ubuntu-latest`、JDK 17、Android SDK platform 35/build-tools 35.0.0/platform-tools；动作版本为 checkout v7 / setup-java v6 / setup-android v4 / setup-gradle v5 / upload-artifact v7 | 已在 Hosted Runner 实跑通过（run 52338712076，head `2443b5d`）；仅只读 unsigned CI |
 | Stub | 检查并验证仓库内 `app/libs/xposed-api-stub-1.5.jar` | 已配置；stub/本地 jar 的跟踪策略另行处理 |
-| JVM 测试 | `./gradlew testReleaseUnitTest --rerun-tasks`，强制重跑；Python 检查 XML 总数 `47` 且 failures/errors/skips 为 0 | 已配置；新测试后必须明确更新数量 |
+| JVM 测试 | `./gradlew testReleaseUnitTest --rerun-tasks`，强制重跑；Python 检查 XML 总数 `97` 且 failures/errors/skips 为 0 | 已配置并在 Hosted Runner 通过；新测试后必须明确更新数量 |
 | Release 构建 | `./gradlew assembleRelease` | 已配置，只产出 unsigned 验证包 |
 | APK 检查 | 大小 100 KiB–50 MiB；`aapt2 dump badging` 必须匹配 `com.bt7274`、`versionCode=38`、`versionName=5.2.0`；`apksigner verify` 必须失败且输出 `DOES NOT VERIFY` | 已配置；版本断言硬编码，版本升级时必须同步修改；只检查“期望未签名”，没有验证任何正式签名 |
 | Lint | `./gradlew lintRelease` | 已配置；仅 Android Lint；无 ktlint/detekt/spotless/依赖锁定 |
@@ -441,14 +441,14 @@ Set-Location "<REPO_ROOT>"
 | SHA-256 / `SHA256SUMS.txt` | 无 | **待实现** |
 | 签名证书检查 | 无（只断言 unsigned 验证失败） | **待实现**（签名后的 release job 或本机离线环节） |
 | Release Notes 校验/归档 | 无 | **待实现**；当前归档只包含 CI 日志/测试报告/Lint 报告/unsigned APK |
-| 产物归档 | `actions/upload-artifact@v4`，`if: always()`，保留 14 天，包含 `ci-logs/`、测试 XML/报告、Lint 报告、unsigned APK | 已配置；不含签名产物、校验和、发布说明 |
-| Hosted Runner 实测 | 无（`git remote` 为空） | **未验证**；本地日志不能替代 |
+| 产物归档 | `actions/upload-artifact@v7`，`if: always()`，保留 14 天，包含 `ci-logs/`、测试 XML/报告、Lint 报告、unsigned APK | 已配置并在 Hosted Runner 成功上传；不含签名产物、校验和、发布说明 |
+| Hosted Runner 实测 | run 52338712076（head `2443b5d`）成功 | 已验证只读 unsigned CI；正式签名/Release 发布仍未实现/未验证 |
 
 补充说明：
 
 - 核对已提交基线 `4198625` 时，工作流 `EXPECTED_JVM_TESTS: "47"`；当前并行工作区已按实际 JVM 测试更新为 **97**（见顶部实现状态），第 128 行版本三元组断言保持 38/5.2.0，未升级版本。后续新增测试或用户决定升级版本时，必须在同一变更中经过评审更新这些期望值，不能沿用旧断言而让 CI 假绿/假红。
 - 本地记录显示 `lintRelease` 在修复 `BigInteger#longValueExact` 的 NewApi 后通过；当前工作区 `lintRelease` 为 **0 errors / 179 warnings**（见 `QUALITY_BASELINE.md`）；warnings 当前不阻止构建。若未来把 `abortOnError`、基线或 warning 门禁收紧，需要单独评审，不混入本阶段。
-- 当前 CI 只覆盖 JVM/构建层，不覆盖 GitHub Hosted Runner、真机安装器、签名 secrets 或真实 Release 发布。
+- 当前 Hosted CI 只覆盖 JVM/构建层，不覆盖真机安装器、签名 secrets 或真实 Release 发布。
 
 ### 5.2 G3 目标流水线（门禁）
 
@@ -613,15 +613,15 @@ jobs:
   verify-unsigned:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "17" }
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
       - run: |
           set -euo pipefail
           printf 'y\ny\ny\ny\ny\ny\ny\ny\ny\ny\n' | sdkmanager --licenses >/dev/null
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - run: |
           set -euo pipefail
           test -s app/libs/xposed-api-stub-1.5.jar
@@ -643,7 +643,7 @@ jobs:
           if "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK" >/dev/null 2>&1; then
             echo "ERROR: unsigned candidate unexpectedly verifies"; exit 1
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bt7274-unsigned-${{ github.run_id }}
           path: |
@@ -659,7 +659,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: release-signing   # 需用户配置受保护 environment/审批人
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # 为简化示意省略 JDK/Android SDK 安装；实际应固定 JDK 17 + SDK 35/build-tools 35.0.0
       - uses: actions/download-artifact@v4
         with: { name: "bt7274-unsigned-${{ github.run_id }}", path: rc }
@@ -692,7 +692,7 @@ jobs:
             cat "${{ inputs.notes_file }}"
             printf '\n## 校验值\n\n```text\n%s  %s\n```\n' "$sha" "$APK_NAME"
           } > release-out/RELEASE_NOTES.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bt7274-release-candidate-${{ github.run_id }}
           path: release-out/

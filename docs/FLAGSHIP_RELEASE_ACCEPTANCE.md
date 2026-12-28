@@ -36,7 +36,7 @@
 - CI 工作流已核对，`EXPECTED_JVM_TESTS` 更新为实际 **97**；保留测试 XML 总数/失败/跳过断言、unsigned APK 检查、Lint、artifact 保留策略。
 - CI 增加拒绝跟踪签名密钥/`local.properties`/APK 的检查；`.gitignore` 增加 `*.jks`、`*.keystore`、`keystore.properties`。
 - 建立 `docs/engineering/QUALITY_BASELINE.md`。
-- **Hosted Runner 已通过**：分支已推送至 `origin/round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658) 在 head `7ba79bc834b7c37e035e43230db0d495ea3d27e1` 上结论 success，JVM 测试/计数、unsigned Release、APK 检查、Lint 全通过并上传 artifact。首次因 setup-android v3/Node24 失败，已用 v4 修复重跑。CI 仍只覆盖只读 unsigned 验证，不含正式签名发布或真机。
+- **Hosted Runner 已通过**：分支已推送至 `origin/round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`）结论 success。随后工作流升级到 Node24 兼容主版本（checkout v7、setup-java v6、setup-gradle v5、upload-artifact v7，setup-android 保持 v4），[run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)（head `2443b5d`）再次成功，且页面无 Node.js 20 弃用告警。JVM 测试/计数、unsigned Release、APK 检查、Lint 全通过并上传 artifact。CI 仍只覆盖只读 unsigned 验证，不含正式签名发布或真机。
 
 ### 阶段 B：Hook Runtime —— 核心框架与首条跨进程 ACTIVE 链路落地，逐 Hook 接入未完成
 
@@ -101,7 +101,7 @@
 | Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 179 warnings |
 | Release 构建 | BUILD SUCCESSFUL；unsigned APK 生成 |
 | unsigned APK 验证 | 包名/versionCode/versionName/minSdk/targetSdk 正确；apksigner 预期 `DOES NOT VERIFY` |
-| Hosted Runner | **通过**：[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)，head `7ba79bc`，success；只覆盖只读 unsigned CI |
+| Hosted Runner | **通过**：最新 [run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)，head `2443b5d`，success；只覆盖只读 unsigned CI |
 | 真机（新 Runtime/Updater/兼容/UI） | **未验证** |
 
 ## 5. 已知问题 / 未验证事项
