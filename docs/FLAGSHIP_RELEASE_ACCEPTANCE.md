@@ -84,20 +84,22 @@
 - 应用内 27 个基础 `res/drawable/ic_*.xml` 已统一替换为 TDesign Icons（`tdesign-icons-svg@0.4.8`，MIT）24px SVG 转换的 Android VectorDrawable，并新增 5 个底部导航选中 filled 版本（共 32 个）；未选中用 outline/描边、选中用 filled/填充，由 `MainActivity.buildBottomNavigation()` 与 `updateNavigationSelection()` 切换 drawable。映射、许可与转换说明见 `NOTICE.md`，图标规范见 `docs/ui2/01-design-spec.md`。
 - **未完成**：8 类功能中心重构、诊断中心完整 8 项、个性化卡片布局/预设、完整 TalkBack 走查/其它纯图标控件标签、真机 UI 回归/截图基线；未整体重写 MainActivity。
 
-### 阶段 G：Updater 与安全发布 —— 核心安全代码落地，外部/真机未验证
+### 阶段 G：Updater 与安全发布 —— 真机更新链路通过，v5.3.0 已发布
 
 - 新增 `update/UpdaterSecurity.kt` 与 8 项 JVM 测试：SHA-256、checksum 解析、HTTPS/GitHub host 白名单、逐跳重定向、大小边界、locale 无关格式化、固定发布证书格式。
 - `GitHubUpdater`：安全连接、响应/APK 上限、强制 SHA-256（`digest` 或 checksum 附件）、版本/包名/固定发布证书校验；失败清理 `.part`。
 - `MainActivity`：缺摘要的 Release 拒绝更新；下载/校验传入摘要；不进入安装器。
 - 文档：`docs/engineering/RELEASE_PIPELINE.md`（顶部已更新实际实现状态）。
-- **未完成**：真实 GitHub Release/Android 8–16/签名安装器真机验证；Hosted Runner 签名发布流水线；签名密钥与发布仍需用户外部操作。
+- **已发布**：[BT7274 v5.3.0](https://github.com/kyokosama-art/BT7274/releases/tag/v5.3.0) 为 GitHub 正式（Latest）Release，tag `fa3f1df`，资产 `BT7274-v5.3.0.apk`（`0bf4c409...`）与 `SHA256SUMS.txt`。
+- **Android 17 真机更新已通过**：设备从 `5.2.0 / 38` 经 GitHub Release `v5.3.0` 下载/摘要与固定证书校验，弹出系统“打开 InstallerX Revived”确认，允许后安装成功，`dumpsys package` 确认 `5.3.0 / 39`；应用重启显示“更新日志 · v5.3.0”。
+- **未完成**：Android 8–16 真机矩阵、不同 ROM/LSPosed 版本、长时间性能稳定性；正式签名发布仍为本地签名后人工发布，未接入自动签名 job。
 
-### 阶段 H：兼容性、稳定性与自动化测试 —— 本地证据已记录，真机/性能未测
+### 阶段 H：兼容性、稳定性与自动化测试 —— 本地/Android 17/性能基线已记录，Android 8–16 未测
 
 - 产出 `docs/testing/COMPATIBILITY_MATRIX.md`、`REGRESSION_TEST_PLAN.md`、`STABILITY_TEST_REPORT.md`。
-- 实际执行：97 JVM 测试全过、lintRelease 0 errors、Release unsigned 构建成功。
-- **Android 17 真机已完成部分验证**：官方 TIM 签名/版本识别、Provider 配置同步、精确未读 ACTIVE 与首页徽标完整整数、底栏隐藏优先级；NoSeq 按用户确认已由用户完成真实 status=3 测试；Android 17 真机记录见 [`DEVICE_VERIFICATION_2026-12-29.md`](testing/DEVICE_VERIFICATION_2026-12-29.md)。
-- **未完成/未验证**：NoSeq 实际提示 UI、Updater 真机安装流程、Android 8–16 真机矩阵、LSPosed 多版本、性能/长时间稳定性。
+- 实际执行：99 JVM 测试全过、lintRelease 0 errors / 184 warnings、Release unsigned 构建成功。
+- **Android 17 真机已验证**：官方 TIM 签名/版本识别、Provider 配置同步、精确未读 ACTIVE 与首页徽标完整整数、底栏隐藏优先级；NoSeq 按用户确认已完成真实 status=3 测试；Updater 从 5.2.0/38 升级到 5.3.0/39；冷启动 5 次平均 265ms（248–279ms），BT7274 PSS 约 89.5 MiB；详见 [`DEVICE_VERIFICATION_2026-12-29.md`](testing/DEVICE_VERIFICATION_2026-12-29.md)。
+- **未完成/未验证**：Android 8–16 真机矩阵、LSPosed 多版本、长时间稳定性/滚动 FPS、D-03/D-04/D-05 等其余 TIM 候选。
 
 ## 4. 质量与兼容性摘要
 
@@ -110,31 +112,31 @@
 | Release 构建 | BUILD SUCCESSFUL；unsigned APK 生成 |
 | unsigned APK 验证 | 包名/versionCode/versionName/minSdk/targetSdk 正确；apksigner 预期 `DOES NOT VERIFY` |
 | Hosted Runner | **通过**：代码修复 [run 52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317)（head `a49284a`）与文档 [run 52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807)（head `f9b7439`）均 success；只覆盖只读 unsigned CI |
-| 真机（Android 17 / API 37） | **部分通过**：官方 TIM 兼容判定、Provider 配置同步、精确未读 ACTIVE 与完整徽标（1356/561/835 等）、底栏隐藏优先；NoSeq 由用户另行完成真实 status=3 测试；Updater 未验证 |
-| 真机（Android 8–16 / 多 ROM / 性能） | **未验证** |
+| 真机（Android 17 / API 37） | **通过关键路径**：官方 TIM 兼容判定、Provider 配置同步、精确未读 ACTIVE/完整徽标、底栏隐藏优先、NoSeq 用户已验证；Updater 已从 5.2.0/38 成功升级至 5.3.0/39；冷启动平均 265ms、BT7274 PSS 约 89.5MiB（单设备基线） |
+| 真机（Android 8–16 / 多 ROM / 长时稳定性 / 滚动 FPS） | **未验证**（仅一台 Android 17 设备，SDK 无 system-images） |
 
 ## 5. 已知问题 / 未验证事项
 
-1. Hosted GitHub Actions 已验证通过（run 52336815658 / 52338712076 等）；正式签名/Release 发布 job 仍未实现。
-2. Android 17 真机已验证兼容判定、Provider 配置同步、精确未读 ACTIVE/完整徽标与底栏隐藏优先；NoSeq 真实 status=3 测试由用户确认完成、代理不再复测；Android 8–16、多 ROM、LSPosed 多版本、Updater 安装器/签名分支仍未验证。
+1. Hosted GitHub Actions 已验证通过（2026-12-29 多个 run）；`v5.3.0` GitHub Release 已通过浏览器人工发布（tag `fa3f1df`、APK 与 SHA256SUMS.txt，asset digest 与本地 SHA-256 一致）；自动签名发布 job 仍未实现。
+2. Android 17 真机已验证兼容判定、Provider 配置同步、精确未读 ACTIVE/完整徽标与底栏隐藏优先；NoSeq 真实 status=3 由用户验证；Updater 已真机从 5.2.0/38 升级至 5.3.0/39；Android 8–16、多 ROM、LSPosed 多版本仍未验证。
 3. 阶段 D NoSeq（D-01）已实现默认关闭原型并通过 JVM 策略测试，真实 status=3 场景按用户确认记为已验证（代理不再复测）；精确未读（D-02）在 Android 17 的 QUIBadge/widget.b.a 路径代理真机通过，但高频、超长数字裁切、其它路径仍待验证。
 4. 跨进程 ACTIVE 已支持状态与 DisableBigEmoji/NoSeqHint/ExactUnreadCount 命中链；其余 Hook 尚未接入命中证据，多数模块仍显示已安装未确认命中。
 5. 配置依赖策略已接入诊断/预设/导入，但配置迁移、BackupManager schema 升级与完整预设 UI 未完成。Android 17 上 Provider 必须可用：安装/更新后若从未打开过 BT7274，TIM 首次重启会得到 `Unknown authority com.bt7274.config` 并回落旧路径/默认值；打开一次 App 后同步成功。
-6. Updater 强制要求摘要和固定发布证书；旧 Release 缺摘要会拒绝更新，这是安全策略预期，需要发布侧提供摘要文件；真机更新流程仍未验证。
+6. Updater 强制要求摘要和固定发布证书；旧 Release 缺摘要会拒绝更新，这是安全策略预期，需要发布侧提供摘要文件；v5.3.0 的真机下载/安装流程已验证。
 7. Lint 仍有 184 warnings（SetTextI18n、UnusedResources、ApplySharedPref、私有 API 兼容等）；未清零。
-8. 性能测试未执行，不得宣称启动/发送/滚动性能提升。
+8. 性能仅有 Android 17 单设备基线（BT7274 冷启动 5 次平均 265ms、单次内存快照）；未做 Android 8–16 对比、滚动 FPS、Hook 安装耗时或长时驻留。
 9. 文档部分历史文件（README/PUBLISHING/DEVELOPMENT 等）仍存在版本漂移；新阶段文档为准。
 
 ## 6. 发布建议
 
-**当前定位：工程基础阶段候选（internal candidate），不建议宣称旗舰版完整验收或正式发布。**
+**当前定位：v5.3.0 已作为 GitHub 正式 Release 发布；发布后继续补齐 Android 8–16 矩阵、长时性能与其余 TIM 候选。**
 
 可交付/可评审：Round 2 安全回归、Prototype 1 已验收行为、Hook Runtime 状态模型、兼容性纯引擎、配置冲突纯策略、Updater 安全代码与 JVM 测试、Lint/Release 本地门禁、完整阶段文档。
 
-正式发布前必须补齐：
+发布后继续补齐：
 
 1. ~~推送并验证真实 GitHub Hosted Runner CI~~：已完成（run 52336815658 success，head `7ba79bc`）；后续提交仍需重新观察 CI。
-2. 真机验证 Updater 摘要/签名/安装器、Android 8–16 兼容矩阵；Android 17 已做部分 Runtime/UI 验证但未覆盖性能/长时稳定性。
+2. ~~真机验证 Updater 摘要/签名/安装器~~：已完成（Android 17，从 5.2.0/38 升级到 5.3.0/39）；继续补 Android 8–16 兼容矩阵、长时间/滚动性能。
 3. NoSeq 真实 `sendStatus==3` 的布局/复用/视觉已由用户自行验证，代理不再复测；精确未读已做 Android 17 路径验证，继续补高频/长数字裁切/其它路径后再决定后续 TIM 功能。
 4. 继续把运行时命中/解析/UNSUPPORTED 证据接入其余关键 Hook，并补齐多进程/历史事件 UI 可信度测试；配置冲突策略已接入诊断/预设/导入，仍待导入解析器级迁移。
 5. 清理关键 Lint warnings / 补齐性能测量与稳定性回归。

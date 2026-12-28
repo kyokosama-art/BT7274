@@ -70,10 +70,19 @@
 - 保持用户已真机验收的结论，不重新标记待验证；本轮修复后配置快照中 `disableBigEmoji=true`，
   日志确认 `bigemoji` 发送门控 Hook 已安装。未重复开发该功能。
 
-### 3.4 Updater / 其它路径
+### 3.4 Updater 真机安装流程（2026-12-29）
 
-- 本轮未执行真实 GitHub Release 更新、下载摘要、固定证书、未知来源安装器及 Android 8–16 矩阵验证。
-- 未进行持续 CPU/内存/启动耗时和长时稳定性测量。
+- 起点：设备已安装 BT7274 `5.2.0 / versionCode 38`。
+- 发布端：GitHub Release `v5.3.0`（tag `fa3f1df`），资产 `BT7274-v5.3.0.apk` 与 `SHA256SUMS.txt`；GitHub asset digest 为 `sha256:0bf4c409476b35ad140ad28a83e6699b8457f55ecca1cf7ca2da590a99216ce8`。
+- 真机流程：App 检查到更新并下载校验后，系统弹出“BT7274 想要打开 InstallerX Revived，是否允许？”；选择“本次允许”后 InstallerX 完成安装，应用重启显示“更新日志 · v5.3.0”。
+- 结果：`dumpsys package com.bt7274` 确认 `versionCode=39 versionName=5.3.0`，`lastUpdateTime=2026-12-29 02:32:55`。
+- 覆盖范围：真实 GitHub Release、asset digest、固定发布证书校验、下载校验、Android 17 系统安装器确认流程（InstallerX Revived）。
+
+### 3.5 性能基线（Android 17，v5.3.0）
+
+- BT7274 冷启动（`am force-stop` + `am start -W` 连续 5 次）：248、279、254、266、278 ms，平均 **265 ms**，范围 248–279 ms。
+- 内存快照（单次，非长时观测）：BT7274 `TOTAL PSS=91,656 KB`（约 89.5 MiB），`TOTAL RSS=239,732 KB`；TIM `TOTAL PSS=502,531 KB`（约 490.8 MiB），`TOTAL RSS=559,604 KB`。
+- 该数据只是 Android 17 单设备基线，不是 Android 8–16 矩阵或长时稳定性结论。
 
 ## 4. 已知限制与后续
 
@@ -82,8 +91,9 @@
    TIM 首次重启会出现 `Unknown authority com.bt7274.config`，此时回落旧路径/默认值；
    用户打开一次 BT7274（正常改开关流程必然打开）后重启 TIM 即可同步。后续可评估在不牺牲安全前提下改善该时序。
 2. `no_seq_hint`：用户已确认自行完成真实 `sendStatus==3` 的布局/复用/视觉测试，不再由代理复测；代理侧保留安装、静态目标与 JVM 策略证据。
-3. 仅覆盖 Android 17 / API 37 一台设备；Android 8–16、不同厂商 ROM、不同 LSPosed 版本仍未验证。
+3. 仅覆盖 Android 17 / API 37 一台设备；Android 8–16、不同厂商 ROM、不同 LSPosed 版本仍未验证（本机 SDK 未安装 system-images，只有一台真机）。
 4. 精确未读只验证了实际到达 `QUIBadge.widget.b.a` 的会话徽标路径；其它路径未覆盖。
+5. 性能仅取得 BT7274 冷启动 5 次和单次内存快照；未做长时间驻留、滚动 FPS、Hook 安装耗时或 Android 8–16 对比。
 
 ## 5. 证据文件
 
@@ -95,3 +105,5 @@
 - `bt7274_diag_bootstrap_success.xml`：修复后 `applied` 41/44，`no_seq_hint`/`exact_unread_count`/`disable_big_emoji` 安装事件与 `exact_unread_count` ACTIVE 事件。
 - `tim_home_after_bootstrap.xml`：TIM 首页 UI 树，含精确未读 contentDescription 节点。
 - `tim_chat2.xml`、`tim_chat_scroll_1..8.xml`：代理侧 NoSeq 安装后检查（未发现提示节点；真实 status=3 场景由用户另行验证）。
+- `bt_update_pre.xml`：Updater 触发的 InstallerX 系统确认提示。
+- `bt_installer_1.xml`、`bt_after_update.xml`：更新后应用显示“更新日志 · v5.3.0”的 UI 树。

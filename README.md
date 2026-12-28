@@ -167,7 +167,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 ## 📥 下载
 
 > [!NOTE]
-> 下载地址：[⚡ GitHub Releases](../../releases)
+> 下载地址：[⚡ BT7274 v5.3.0 正式版](https://github.com/kyokosama-art/BT7274/releases/tag/v5.3.0) · [全部 GitHub Releases](https://github.com/kyokosama-art/BT7274/releases)
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
