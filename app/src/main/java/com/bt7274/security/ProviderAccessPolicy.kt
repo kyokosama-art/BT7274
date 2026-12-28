@@ -18,6 +18,7 @@ object ProviderAccessPolicy {
     enum class Role { SELF, TIM, REJECTED }
 
     enum class Method(val wireName: String) {
+        CONFIG("config"),
         LINK("link"),
         RESOLVE("resolve"),
         REPORT("report")
@@ -52,8 +53,8 @@ object ProviderAccessPolicy {
     }
 
     private val ALLOWED_METHODS: Map<Role, Set<Method>> = mapOf(
-        Role.SELF to setOf(Method.LINK, Method.RESOLVE, Method.REPORT),
-        Role.TIM to setOf(Method.LINK, Method.RESOLVE, Method.REPORT)
+        Role.SELF to setOf(Method.CONFIG, Method.LINK, Method.RESOLVE, Method.REPORT),
+        Role.TIM to setOf(Method.CONFIG, Method.LINK, Method.RESOLVE, Method.REPORT)
     )
 
     fun authorize(caller: CallerSnapshot, method: String?): Decision {

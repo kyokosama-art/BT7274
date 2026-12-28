@@ -19,9 +19,9 @@ class ProviderAccessPolicyTest {
         ownUid: Int = selfUid
     ) = ProviderAccessPolicy.CallerSnapshot(uid, ownUid, pkgs, timUid, signers)
 
-    @Test fun ownUidAllowedForAllThreeRealMethods() {
+    @Test fun ownUidAllowedForAllFourRealMethods() {
         val c = caller(selfUid, pkgs = setOf("com.bt7274"), timUid = timUid, signers = listOf(signer))
-        for (m in listOf("link", "resolve", "report")) {
+        for (m in listOf("config", "link", "resolve", "report")) {
             val d = ProviderAccessPolicy.authorize(c, m)
             assertTrue("self $m", d.allowed)
             assertEquals(ProviderAccessPolicy.Role.SELF, d.role)
@@ -44,7 +44,7 @@ class ProviderAccessPolicyTest {
     }
 
     @Test fun validTimUidPackageAndSignerAllowed() {
-        for (m in listOf("link", "resolve", "report")) {
+        for (m in listOf("config", "link", "resolve", "report")) {
             val d = ProviderAccessPolicy.authorize(caller(timUid), m)
             assertTrue("tim $m", d.allowed)
             assertEquals(ProviderAccessPolicy.Role.TIM, d.role)
@@ -89,7 +89,7 @@ class ProviderAccessPolicyTest {
 
     @Test fun shellUidRejected() {
         val shell = ProviderAccessPolicy.CallerSnapshot(2000, selfUid, setOf("com.android.shell"), timUid, listOf(signer))
-        for (m in listOf("link", "resolve", "report", "bool")) {
+        for (m in listOf("config", "link", "resolve", "report", "bool")) {
             val d = ProviderAccessPolicy.authorize(shell, m)
             assertFalse(d.allowed)
             assertEquals(ProviderAccessPolicy.Role.REJECTED, d.role)

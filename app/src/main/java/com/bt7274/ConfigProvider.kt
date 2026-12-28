@@ -30,7 +30,9 @@ import com.bt7274.ui.data.FeatureRegistry
  *  - 必须保持 exported=true（TIM 是独立 UID 的合法调用方，LSPosed 不会给它模块签名权限）；
  *  - 运行时校验 callingUid：仅自身 UID 或 TIM（UID == TIM 包 UID && getPackagesForUid 含 com.tencent.tim
  *    && com.tencent.tim 当前签名证书 SHA-256 固定匹配）；不再单凭包名/UID 之一；
- *  - 方法级白名单：仅 link / resolve / report；删除无调用方的 bool；
+ *  - 方法级白名单：仅 config / link / resolve / report；删除无调用方的 bool；
+ *  - config 只向已认证的自身/TIM 返回 FeatureRegistry 已知布尔开关快照，供
+ *    Android 17 / LSPosed 新管理器偏好路径下 TIM 进程无法用 XSharedPreferences 读取时兜底；
  *  - report 输入经 TelemetryPayloadValidator（大小/类型/字段/41 个已知开关 key/事件类型/时间策略）与
  *    ReportRateLimiter（按 UID 限频）；非法 payload 不写 DiagnosticsStore；
  *  - report 返回 accepted / rejected / retry 三态，Telemetry.flush 据此处理，rejected 不会被当成功。
@@ -65,9 +67,21 @@ class ConfigProvider : ContentProvider() {
         val m = decision.method ?: return rejectedBundle("method_not_allowed")
         val uid = caller.callingUid
         return when (m) {
+            ProviderAccessPolicy.Method.CONFIG -> handleConfig(ctx)
             ProviderAccessPolicy.Method.LINK -> handleLink(ctx)
             ProviderAccessPolicy.Method.RESOLVE -> handleResolve(ctx, arg)
             ProviderAccessPolicy.Method.REPORT -> handleReport(ctx, arg, uid)
+        }
+    }
+
+    /** 只返回已知布尔开关；值与 UI 写入的共享偏好一致，不含链接规则/账号/日志。 */
+    private fun handleConfig(ctx: Context): Bundle {
+        val p = ctx.getSharedPreferences(Config.PREFS_NAME, Context.MODE_PRIVATE)
+        return Bundle().apply {
+            putBoolean("_config_snapshot_v1", true)
+            for (toggle in FeatureRegistry.toggles) {
+                putBoolean(toggle.key, p.getBoolean(toggle.key, toggle.defaultOn))
+            }
         }
     }
 

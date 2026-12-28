@@ -210,6 +210,87 @@ object Config {
         }
     }
 
+    /**
+     * 从已认证的 ConfigProvider 读取完整布尔开关快照。
+     *
+     * Android 17 + LSPosed 新管理器会把模块 App 的 SharedPreferences 重定向到
+     * apexdata，TIM 进程里的 XSharedPreferences 仍读旧路径，只能拿到代码默认值。
+     * 该 fallback 在 Hook 安装前调用；只有完整、类型正确且带版本标记的快照才一次性应用，
+     * 任何异常/缺项都保留原值并返回 false。
+     */
+    fun syncConfigFromProvider(ctx: Context?): Boolean {
+        if (ctx == null) return false
+        return try {
+            val uri = android.net.Uri.parse("content://com.bt7274.config")
+            val b = ctx.contentResolver.call(uri, "config", null, null) ?: return false
+            if (!b.getBoolean("_config_snapshot_v1", false)) return false
+            val keys = snapshot().keys
+            val values = LinkedHashMap<String, Boolean>(keys.size)
+            for (key in keys) {
+                if (!b.containsKey(key)) return false
+                val value = b.get(key)
+                if (value !is Boolean) return false
+                values[key] = value
+            }
+            applyToggles(values)
+            true
+        } catch (t: Throwable) {
+            L.dbg("Config.syncConfigFromProvider failed: $t")
+            false
+        }
+    }
+
+    private fun applyToggles(values: Map<String, Boolean>) {
+        for ((key, value) in values) {
+            when (key) {
+                "identity" -> identity = value
+                "featureUnlock" -> featureUnlock = value
+                "cardFallback" -> cardFallback = value
+                "antiRecall" -> antiRecall = value
+                "arkClickBypass" -> arkClickBypass = value
+                "fixWebViewUa" -> fixWebViewUa = value
+                "spoofQua" -> spoofQua = value
+                "spoofAppId" -> spoofAppId = value
+                "spoofOnlyOutsideAuth" -> spoofOnlyOutsideAuth = value
+                "unlockMiniApp" -> unlockMiniApp = value
+                "keepRecallContent" -> keepRecallContent = value
+                "recallTipRewrite" -> recallTipRewrite = value
+                "blockLegacyRevoke" -> blockLegacyRevoke = value
+                "debugLog" -> debugLog = value
+                "timMineEntry" -> timMineEntry = value
+                "profileSelectable" -> profileSelectable = value
+                "suppressUpdateDialog" -> suppressUpdateDialog = value
+                "unlockLeftSlip" -> unlockLeftSlip = value
+                "hideQZoneAd" -> hideQZoneAd = value
+                "autoSendOriginalPhoto" -> autoSendOriginalPhoto = value
+                "hideQZoneVipTip" -> hideQZoneVipTip = value
+                "channelProxyBlock" -> channelProxyBlock = value
+                "accurateGagTime" -> accurateGagTime = value
+                "galleryTransparentBg" -> galleryTransparentBg = value
+                "chatInputHint" -> chatInputHint = value
+                "hideTabUnread" -> hideTabUnread = value
+                "flashPicAsImage" -> flashPicAsImage = value
+                "disableBigEmoji" -> disableBigEmoji = value
+                "noSeqHint" -> noSeqHint = value
+                "exactUnreadCount" -> exactUnreadCount = value
+                "miniAppToLink" -> miniAppToLink = value
+                "miniAppBrowser" -> miniAppBrowser = value
+                "noApplet" -> noApplet = value
+                "removeSelectedMediaLimit" -> removeSelectedMediaLimit = value
+                "removeShareLimit" -> removeShareLimit = value
+                "disableCrashReport" -> disableCrashReport = value
+                "removeQbossAd" -> removeQbossAd = value
+                "disableLeftSwipeVibrate" -> disableLeftSwipeVibrate = value
+                "hideQZoneBanner" -> hideQZoneBanner = value
+                "removeDotOne" -> removeDotOne = value
+                "offRelationship" -> offRelationship = value
+                "fullTroopJoinTime" -> fullTroopJoinTime = value
+                "sortAtList" -> sortAtList = value
+                "unlockTroopTitles" -> unlockTroopTitles = value
+            }
+        }
+    }
+
     /** 供模块 UI 写入（同一 prefs 文件）；可读性由 UI 侧调用 makeWorldReadable 处理 */
     fun edit(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
