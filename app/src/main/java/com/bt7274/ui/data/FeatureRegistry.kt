@@ -5,9 +5,9 @@ import android.content.SharedPreferences
 /**
  * BT7274 UI 2.0 Feature Registry（Stage 3 起唯一数据源）。
  *
- * 数据由 v4.1.1 源码审计生成：33 个 Hook 安装模块 + 41 个布尔开关（其中 debugLog 不绑定 Hook）。
+ * 数据由 v4.1.1 源码审计生成：34 个 Hook 安装模块 + 42 个布尔开关（其中 debugLog 不绑定 Hook）。
  * 修改配置 key / 默认值 / 风险 / 依赖时先改 docs/ui2/feature-registry.draft.json 或本文件，
- * 并在 FeatureRegistrySanity 中保持 33 / 41 校验。
+ * 并在 FeatureRegistrySanity 中保持 34 / 42 校验。
  */
 object FeatureRegistry {
     const val TARGET_PACKAGE = "com.tencent.tim"
@@ -158,6 +158,16 @@ object FeatureRegistry {
             scopes = "main",
             mechanism = "清除 MsgRecord.subMsgType 的 8192 闪照位。",
             logTag = "mod:flashpic", applyMode = ApplyMode.TIM_RESTART,
+            ruleDriven = false
+        ),
+        ModuleSpec(
+            id = "disable_big_emoji", hookClass = "DisableBigEmojiHook", title = "关闭大号 Emoji",
+            summary = "关闭 TIM 对单个 Emoji 的大号 Emoji 判定，使其按普通 Emoji 发送（不转贴纸、不屏蔽 Emoji）",
+            categoryId = "message", icon = "ic_chat",
+            toggleKeys = listOf("disableBigEmoji"),
+            scopes = "所有 TIM 进程尝试安装（不假定仅主进程；类/方法缺失时按安装失败上报）",
+            mechanism = "Hook com.tencent.mobileqq.aio.utils.t.b(String) before；仅开关启用时把返回结果置 false，不读取/修改 content、不修改消息对象、不拦截发送流程。",
+            logTag = "mod:bigemoji", applyMode = ApplyMode.TIM_RESTART,
             ruleDriven = false
         ),
         ModuleSpec(
@@ -446,6 +456,13 @@ object FeatureRegistry {
             dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
         ),
         ToggleSpec(
+            key = "disableBigEmoji", title = "关闭大号 Emoji",
+            summary = "将 TIM 的大号 Emoji 判定结果置 false，按普通 Emoji 发送；不转贴纸、不屏蔽 Emoji，默认关闭，需重启 TIM",
+            risk = Risk.LOW, warning = false, defaultOn = false,
+            categoryId = "message", moduleId = "disable_big_emoji",
+            dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
+        ),
+        ToggleSpec(
             key = "accurateGagTime", title = "被禁言剩余时间精确到秒",
             summary = "TroopGagUtils.remainingTimeToStringCountDown 自定义输出",
             risk = Risk.LOW, warning = false, defaultOn = true,
@@ -717,7 +734,7 @@ object FeatureRegistry {
 
     fun modulesWithRisk(): List<ModuleSpec> = modules.filter { m -> m.toggleKeys.any { toggleByKey[it]?.warning == true } }
 
-    /** debugLog 不绑定 Hook，但属于 41 个配置项；功能中心作为独立配置卡片展示，不计入 33 个 Hook 模块。 */
+    /** debugLog 不绑定 Hook，但属于 42 个配置项；功能中心作为独立配置卡片展示，不计入 34 个 Hook 模块。 */
     val standaloneEntry: ModuleSpec = ModuleSpec(
         id = "debug_log", hookClass = "", title = "调试日志",
         summary = "在 LSPosed 日志输出 [BT7274][D] 详细日志；Config 在 TIM 启动时读取，需重启生效",

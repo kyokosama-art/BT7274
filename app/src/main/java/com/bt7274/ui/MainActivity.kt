@@ -1695,7 +1695,7 @@ class MainActivity : Activity() {
             setTextColor(textMain)
         })
         addView(TextView(this@MainActivity).apply {
-            text = "导出 41 个功能开关、3 项链接规则、外观设置与自动更新策略为 JSON（schema=1）。不包含账号、票据、设备标识、诊断日志/心跳、lastRunVersionCode、待安装文件或任何运行态数据。"
+            text = "导出 ${FeatureRegistry.toggles.size} 个功能开关、3 项链接规则、外观设置与自动更新策略为 JSON（schema=1）。不包含账号、票据、设备标识、诊断日志/心跳、lastRunVersionCode、待安装文件或任何运行态数据。"
             textSize = 12f
             setTextColor(textSub)
             setLineSpacing(dpf(1.5f), 1f)
@@ -1771,7 +1771,7 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 ?: throw IllegalStateException("无法写入目标文件")
             val size = json.toByteArray(Charsets.UTF_8).size
-            backupStatusText = "已导出备份（${size} 字节）：41 个开关、3 项链接规则、外观与更新策略。"
+            backupStatusText = "已导出备份（${size} 字节）：${FeatureRegistry.toggles.size} 个开关、3 项链接规则、外观与更新策略。"
             showSimpleDialog("导出成功", backupStatusText + "\n\n文件为 JSON（schema=1），请妥善保管；不包含账号、设备标识或运行日志。")
             rerenderPreservingScroll()
         } catch (t: Throwable) {
@@ -1980,7 +1980,7 @@ class MainActivity : Activity() {
             setTextColor(textMain)
         })
         addView(TextView(this@MainActivity).apply {
-            text = "预设只修改 41 个布尔开关，不改链接规则、外观或更新设置；应用前先预览差异。HIGH 风险项（AppID → QQ、环境检测上报拦截）永不自动开启，只能到功能详情手动确认。"
+            text = "预设只修改 ${FeatureRegistry.toggles.size} 个布尔开关，不改链接规则、外观或更新设置；应用前先预览差异。HIGH 风险项（AppID → QQ、环境检测上报拦截）永不自动开启，只能到功能详情手动确认。"
             textSize = 12f
             setTextColor(textSub)
             setLineSpacing(dpf(1.5f), 1f)
@@ -3407,7 +3407,7 @@ class MainActivity : Activity() {
             text = if (snapshot.applied == null) {
                 "配置生效：尚未收到 TIM 已加载配置快照；修改布尔开关后请重启 TIM。"
             } else if (pending.isEmpty()) {
-                "配置生效：当前 41 项开关与 TIM 已加载快照一致（快照 ${formatDateTime(snapshot.applied!!.ts)} · ${snapshot.applied!!.proc}）。"
+                "配置生效：当前 ${FeatureRegistry.toggles.size} 项开关与 TIM 已加载快照一致（快照 ${formatDateTime(snapshot.applied!!.ts)} · ${snapshot.applied!!.proc}）。"
             } else {
                 "待重启生效：${pending.size} 项配置已保存但尚未被 TIM 加载：" +
                     pending.take(3).joinToString("、") { FeatureRegistry.toggle(it.first)?.title ?: it.first } + if (pending.size > 3) "…" else ""
@@ -3506,7 +3506,7 @@ class MainActivity : Activity() {
         val pending = pendingToggleDiffs(snapshot)
         when {
             snapshot.applied == null -> checks.add(DiagCheck("配置生效", "尚未收到 TIM 已加载的配置快照（appliedSnapshot）。请确认 TIM 已重启并加载 ${Telemetry.MODULE_VERSION}；当前无法判断已保存值是否生效。", "INCONCLUSIVE"))
-            pending.isEmpty() -> checks.add(DiagCheck("配置生效", "当前 41 项布尔开关与 TIM 已加载快照一致（快照时间 ${formatDateTime(snapshot.applied!!.ts)} · ${snapshot.applied!!.proc} · 模块 ${snapshot.applied!!.moduleVersion}）。", "PASS"))
+            pending.isEmpty() -> checks.add(DiagCheck("配置生效", "当前 ${FeatureRegistry.toggles.size} 项布尔开关与 TIM 已加载快照一致（快照时间 ${formatDateTime(snapshot.applied!!.ts)} · ${snapshot.applied!!.proc} · 模块 ${snapshot.applied!!.moduleVersion}）。", "PASS"))
             else -> checks.add(DiagCheck("配置生效", "有 ${pending.size} 项配置已保存但尚未生效，需要重启 TIM：${pending.joinToString("、") { (k, before, after) -> "${FeatureRegistry.toggle(k)?.title ?: k}（${if (before) "开" else "关"}→${if (after) "开" else "关"}）" }}。", "WARN"))
         }
         diagnosisChecks = checks
