@@ -80,7 +80,7 @@ runHook(moduleId, tag, proc) {
 当前限制（诚实记录）：
 
 1. 现有 36 个 Hook 仅 `DisableBigEmojiHook`/`NoSeqHintHook`/`ExactUnreadCountHook` 接入了 `markResolved` 及命中上报；其余模块的命中统计仍需逐个接入。
-2. 面板已支持显示 ACTIVE/DEGRADED/UNSUPPORTED，并按最新事件时间判当前态；Android 17 真机中 `exact_unread_count` 已上报 ACTIVE，`disable_big_emoji`/`no_seq_hint` 为 INSTALLED（NoSeq 未遇到 status=3）；其余模块只有 INSTALLED，因此仍显示“已安装（未确认命中）”。多进程历史事件与跨进程运行时聚合 UX 仍需完善。
+2. 面板已支持显示 ACTIVE/DEGRADED/UNSUPPORTED，并按最新事件时间判当前态；Android 17 真机中 `exact_unread_count` 已上报 ACTIVE，代理侧 `disable_big_emoji`/`no_seq_hint` 为 INSTALLED（NoSeq 真实 status=3 由用户另行验证，代理不再复测）；其余模块只有 INSTALLED，因此仍显示“已安装（未确认命中）”。多进程历史事件与跨进程运行时聚合 UX 仍需完善。
 3. 异步 `L.safe` 回调仍缺少当前模块上下文；`Telemetry.reportMiss()` 无上下文时不会凭空归属到某个模块。后续 Hook 应在异步回调中显式传入 moduleId（需要扩展 API，不得伪造归属）。
 
 ## 4. 与该平台其他系统的关系

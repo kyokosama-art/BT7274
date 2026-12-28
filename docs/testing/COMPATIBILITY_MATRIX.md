@@ -1,4 +1,4 @@
-# BT7274 兼容性矩阵（Flagship Evolution）
+﻿# BT7274 兼容性矩阵（Flagship Evolution）
 
 > 本文件只记录已验证事实；空白/未执行项明确标为“未验证”，不得把静态分析当作真机通过。
 > 基线：Android minSdk 26 / compileSdk 35 / targetSdk 34；TIM 官方验证环境为 4.1.0 / 4050 + 官方签名证书。
@@ -17,7 +17,7 @@
 | Android 14 (34) | 通过 | 纯 JVM | 通过 | **未验证** | targetSdk 34 编译配置 |
 | Android 15 (35) | 通过（compileSdk 35） | 纯 JVM | 通过 | **未验证** | 未做真机运行测试 |
 | Android 16 (36) | 未验证 | 纯 JVM（不依赖 API 分支） | 通过 | **未验证** | 当前无对应设备/模拟器验证记录 |
-| Android 17 (37) | 通过（compileSdk 35） | 97 项通过 | 通过（0 errors / 179 warnings） | **部分通过** | Xiaomi 25102RKBEC / LSPosed 2.2.3 / KernelSU：官方 TIM 识别、Provider 配置同步、精确未读 ACTIVE + 完整徽标、底栏隐藏优先；NoSeq 仅安装；Updater 未测。见 `DEVICE_VERIFICATION_2026-12-29.md` |
+| Android 17 (37) | 通过（compileSdk 35） | 97 项通过 | 通过（0 errors / 178 warnings） | **部分通过** | Xiaomi 25102RKBEC / LSPosed 2.2.3 / KernelSU：官方 TIM 识别、Provider 配置同步、精确未读 ACTIVE + 完整徽标、底栏隐藏优先；NoSeq 真实 status=3 由用户自行验证（代理未复测）；Updater 未测。见 `DEVICE_VERIFICATION_2026-12-29.md` |
 
 “构建/编译通过”仅表示 Gradle 编译/Lint 配置层面；不等于真机运行通过。
 
@@ -35,7 +35,7 @@
 
 | TIM 版本 | 识别结果（`TimCompatibilityEngine`） | 功能状态 | 验证状态 |
 |---|---|---|---|
-| 4.1.0 / 4050 + 官方签名 `aa0662…` | `SUPPORTED` | 已核实的目标/Prototype 1 可用 | Android 17 真机 UI 显示“TIM 4.1.0/4050 + 官方签名已核验 / 目标已验证”；Prototype 1 用户已验收，精确未读真机通过，NoSeq 仅安装 |
+| 4.1.0 / 4050 + 官方签名 `aa0662…` | `SUPPORTED` | 已核实的目标/Prototype 1 可用 | Android 17 真机 UI 显示“TIM 4.1.0/4050 + 官方签名已核验 / 目标已验证”；Prototype 1 用户已验收，精确未读代理真机通过，NoSeq 真实 status=3 由用户自行验证 |
 | 4.1.0 / 4050 + 未知/非官方签名 | `PARTIAL` | 版本匹配但签名未验证；功能不得显示为已支持 | 纯 JVM 测试验证判定 |
 | 其它 versionName/versionCode | `UNSUPPORTED` | 逐 Hook 隔离/不声称兼容 | 纯 JVM 测试验证判定；未做真机 |
 | 缺少 TIM 或包信息读取失败 | `UNSUPPORTED`（fail-closed） | 不启用 | Android detector 代码静态检查；未真机 |
@@ -47,4 +47,4 @@
 3. TIM 4.2+ / 其它 TIM 版本的类/方法目标缺失隔离与兼容报告。
 4. 多 ROM/OEM、无 root、不同 LSPosed 版本。
 5. 性能：TIM 冷启动、Hook 安装耗时、消息发送延迟、滚动 FPS/内存/CPU、长时间运行。
-6. NoSeq 真实 `sendStatus==3` 提示布局/复用/滚动；精确未读超长数字裁切/高频/其它路径。
+6. 精确未读超长数字裁切/高频/其它路径（NoSeq 真实 `sendStatus==3` 已由用户自行验证，代理不再复测）。

@@ -57,12 +57,12 @@
 
 ### 3.2 NoSeq 发送状态提示（D-01）
 
-- 结果：**仅安装验证；实际提示 UI 仍为 U0**。
+- 代理侧结果：仅安装验证；后续用户已自行完成真实 `sendStatus==3` 场景的提示测试，并明确要求不再由代理复测。
 - 启用 `noSeqHint=true` 后，日志确认 `AIOBubbleMsgItemVB.Y1 after` Hook 安装成功，`no_seq_hint` 为 `INSTALLED`。
 - 真机上打开一个群聊并向上滚动 8 屏历史消息，UI 树未发现文案“这条消息可能未成功发送”的节点；
   诊断事件也未出现 `no_seq_hint` 的 `ACTIVE` 命中。
-- 该 Hook 只在真实消息 `sendStatus == 3` 时显示提示；本轮没有构造出/遇到 status=3 消息。
-  因此不能宣称已通过真机视觉、布局、复用、滚动或深度效果验证；不通过发真实群消息的方式制造副作用。
+- 该 Hook 只在真实消息 `sendStatus == 3` 时显示提示；代理本轮没有构造出/遇到 status=3 消息，不通过发真实群消息的方式制造副作用。
+- **用户确认（2026-12-29）**：用户已自行测试 NoSeq 的真实 `sendStatus==3` 提示布局/复用/视觉，并明确不需要代理再验证；本报告按用户确认记录为**用户已验证**，不再把 NoSeq 列为代理待验证项。代理侧不追加未经提供的布局/截图细节结论。
 
 ### 3.3 Prototype 1（关闭大号 Emoji）
 
@@ -80,7 +80,7 @@
    必须由 Provider 配置快照兜底。若 BT7274 安装/更新后从未启动过，系统可能把 Provider 所在包视为 stopped，
    TIM 首次重启会出现 `Unknown authority com.bt7274.config`，此时回落旧路径/默认值；
    用户打开一次 BT7274（正常改开关流程必然打开）后重启 TIM 即可同步。后续可评估在不牺牲安全前提下改善该时序。
-2. `no_seq_hint` 需要用真实的 `sendStatus==3` 消息验证；当前只有安装与静态目标证据，不能计为真机验证通过。
+2. `no_seq_hint`：用户已确认自行完成真实 `sendStatus==3` 的布局/复用/视觉测试，不再由代理复测；代理侧保留安装、静态目标与 JVM 策略证据。
 3. 仅覆盖 Android 17 / API 37 一台设备；Android 8–16、不同厂商 ROM、不同 LSPosed 版本仍未验证。
 4. 精确未读只验证了实际到达 `QUIBadge.widget.b.a` 的会话徽标路径；其它路径未覆盖。
 
@@ -93,4 +93,4 @@
 - `lsp_modules_after_bootstrap3.log`：修复后 `providerConfig=true` 与 Hook 安装日志。
 - `bt7274_diag_bootstrap_success.xml`：修复后 `applied` 41/44，`no_seq_hint`/`exact_unread_count`/`disable_big_emoji` 安装事件与 `exact_unread_count` ACTIVE 事件。
 - `tim_home_after_bootstrap.xml`：TIM 首页 UI 树，含精确未读 contentDescription 节点。
-- `tim_chat2.xml`、`tim_chat_scroll_1..8.xml`：NoSeq 检查（未发现提示节点）。
+- `tim_chat2.xml`、`tim_chat_scroll_1..8.xml`：代理侧 NoSeq 安装后检查（未发现提示节点；真实 status=3 场景由用户另行验证）。

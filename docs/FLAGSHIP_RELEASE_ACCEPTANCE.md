@@ -9,17 +9,17 @@
 - 分支：`round3/engineering-excellence`
 - 应用：`com.bt7274`，5.2.0 / 38，minSdk 26，compileSdk 35，targetSdk 34。
 - Release unsigned APK：`app/build/outputs/apk/release/app-release-unsigned.apk`
-- 大小：1,398,265 字节
-- SHA-256：`628B48E7E7C64521D1F671A6D4A737F4B984E94C83B8B6574482C691FF12D3EC`
+- 大小：1,399,573 字节（含 TDesign Icons 替换）
+- SHA-256：`8E79A265935D45C2ED0F4ED5E3309B0F54EC42FC9A50D97A040706C45FD5A02B`
   - aapt：`package='com.bt7274' versionCode='38' versionName='5.2.0'`，minSdk 26，targetSdk 34
   - `apksigner verify`：按预期失败（`DOES NOT VERIFY`，无 MANIFEST.MF），确认是 unsigned 验证包
-- 同签名测试 APK（Android 17 真机验证用）：`work/round3/flagship_release_signed_devicefix.apk`（仓库外测试产物）
+- 同签名测试 APK（当前 TDesign Icons 构建）：`work/round3/flagship_release_signed_tdesign.apk`（仓库外测试产物）
 - 大小：1,416,576 字节
-- SHA-256：`CF16C0E4FB4CE108A6954AF19495FAD273C00136416A0F6067C72B5CB2E6A295`
+- SHA-256：`3483E714FB8D6DE25A787387E182AE9125A67B7C24123B522EB3F20830EBAFF6`
   - 单签名者 `CN=kyokosama, OU=BT7274, O=kyokosama, C=CN`，证书 SHA-256 `9ac4b32d1b4d3dc93d822767d5ed9c5aee9bfc61e1aab49fc92f608043899498`
   - `apksigner verify`：Verifies；v1=false，v2=true，v3=true，单签名者
 
-> 早先的 `work/round3/flagship_release_signed.apk`（SHA-256 `B4CC...`）保留为修复前历史产物，不再是最终验证包。
+> Android 17 真机功能验证使用的是图标替换前的 `work/round3/flagship_release_signed_devicefix.apk`（SHA-256 `CF16C0E4...`，记录见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`）；它与当前 TDesign Icons 构建除图标资源外无行为差异。更早的 `work/round3/flagship_release_signed.apk`（SHA-256 `B4CC...`）仅保留为历史产物。
 
 ## 2. 保护边界核对
 
@@ -34,7 +34,7 @@
 
 ### 阶段 A：工程质量与 CI —— 本地与 GitHub Hosted Runner 均通过
 
-- 修复 `lintRelease` 唯一 error（`QueryAllPackagesPermission` 定向抑制），本地 `lintRelease` BUILD SUCCESSFUL：**0 errors / 179 warnings**。
+- 修复 `lintRelease` 唯一 error（`QueryAllPackagesPermission` 定向抑制），本地 `lintRelease` BUILD SUCCESSFUL：**0 errors / 178 warnings**。
 - CI 工作流已核对，`EXPECTED_JVM_TESTS` 更新为实际 **97**；保留测试 XML 总数/失败/跳过断言、unsigned APK 检查、Lint、artifact 保留策略。
 - CI 增加拒绝跟踪签名密钥/`local.properties`/APK 的检查；`.gitignore` 增加 `*.jks`、`*.keystore`、`keystore.properties`。
 - 建立 `docs/engineering/QUALITY_BASELINE.md`。
@@ -45,7 +45,7 @@
 - 新增 `runtime/HookRuntime.kt`：9 状态生命周期、`HookRuntimeState`、线程安全 `HookRuntimeRegistry`；6 项 JVM 测试通过。
 - `Telemetry.runHook`/`reportMiss` 接入安装生命周期、失败记录与 DEGRADED；遥测状态白名单只做严格扩展（新增 ACTIVE/DEGRADED/UNSUPPORTED），Round 2 身份认证/字段/限频逻辑不变。
 - 新增 `Telemetry.noteHookHit()`/`reportUnsupported()`；`DisableBigEmojiHook`、`NoSeqHintHook` 与 `ExactUnreadCountHook` 已接入 `markResolved` 与首次真实命中上报 ACTIVE，形成跨进程命中证据链。
-- Android 17 真机：Provider 配置同步后，`disable_big_emoji`/`no_seq_hint`/`exact_unread_count` 均上报 `INSTALLED`；`exact_unread_count` 实际命中并上报 `ACTIVE`；`no_seq_hint` 尚未遇到 `sendStatus==3`，仍只有安装证据。
+- Android 17 真机：Provider 配置同步后，`disable_big_emoji`/`no_seq_hint`/`exact_unread_count` 均上报 `INSTALLED`；`exact_unread_count` 实际命中并上报 `ACTIVE`；`no_seq_hint` 由用户另行真机验证真实 `sendStatus==3` 场景（用户明确无需代理复测）。
 - UI `moduleHealth` 不再把 `INSTALLED` 显示“正常”，改为“已安装（未确认命中）”。
 - 文档：`docs/architecture/HOOK_RUNTIME.md`。
 - **未完成**：其余 Hook 的 `markResolved`/`recordHit`/`reportUnsupported` 接入；多进程/历史事件 UI 可信度测试；异步回调显式 moduleId 归属。
@@ -57,14 +57,14 @@
 - 文档：`docs/architecture/CONFIGURATION_SYSTEM.md`（34 模块/42 开关基线 + 新增 noSeqHint 说明；依赖/冲突等级、预设/迁移/回滚设计）。
 - 已接入诊断页依赖检查、预设 `applyPreset` 与备份导入 `planBackup/applyBackup` 的防御性依赖归一化（子项父依赖缺失时自动关闭并在预览提示）；原有 42 key 未改名/删除，新增 `noSeqHint`/`exactUnreadCount`（当前 36 模块/44 开关），3 个链接字符串不变。`BackupManager.parse` 本身仍只做 schema/字段白名单校验，迁移/自定义完整 UI 未实现。
 
-### 阶段 D：TIM 深度逆向研究与功能扩展 —— 精确未读真机通过，NoSeq 仅安装验证，其余候选未实现
+### 阶段 D：TIM 深度逆向研究与功能扩展 —— 精确未读代理真机通过，NoSeq 用户已自行验证，其余候选未实现
 
 - 产出 `docs/research/TIM_FEATURE_RESEARCH_R2.md`（653 行）：前五评分 D-01 NoSeq 89.70、D-02 精确未读 76.90、D-07 强制系统 Emoji 76.30、D-03 消息复读 60.10、D-04 群聊信息增强 58.55。
-- D-01 NoSeq 已实现默认关闭原型：`NoSeqHintHook` 仅对 `sendStatus==3` 在 `AIOBubbleMsgItemVB.Y1` after 追加本地 TextView，不改消息、不发请求；`NoSeqHintPolicyTest` 3 项通过；Android 17 真机确认 Hook 安装（`no_seq_hint`=INSTALLED），但未遇到 status=3 消息，无提示节点/ACTIVE 事件，实际 UI 仍为 U0。
+- D-01 NoSeq 已实现默认关闭原型：`NoSeqHintHook` 仅对 `sendStatus==3` 在 `AIOBubbleMsgItemVB.Y1` after 追加本地 TextView，不改消息、不发请求；`NoSeqHintPolicyTest` 3 项通过；代理在 Android 17 真机确认 Hook 安装（`no_seq_hint`=INSTALLED）。**用户已自行测试真实 `sendStatus==3` 的提示布局/复用/视觉并确认无需代理复测，本报告按用户确认记录为“用户已验证”**；代理侧未提供额外截图细节。
 - D-02 精确未读已实现默认关闭原型：`ExactUnreadCountHook` 在 `widget.b.a` before 提升上限、在 `QUIBadge.updateNum` after 对 >99 覆盖 `mText` 为完整整数；仅覆盖已核实的 QUIBadge/widget.b.a 路径，隐藏底栏 `HideFrameTabUnreadHook` 仍优先；`ExactUnreadCountPolicyTest` 4 项通过。Android 17 真机确认 `ACTIVE`，TIM 首页多维徽标显示完整整数（如 1356、561、835 等），`hideTabUnread=true` 时底栏仍不显示未读，隐藏优先成立；高频/裁切/其它路径仍未验证。
 - 动态证据口径：D-02 在 Android 17 / TIM 4.1.0(4050) 的已核实 QUIBadge 路径真机通过；D-01 仅安装；其余候选未实现/未验证。
 - 明确拒绝高风险的未验证路线；Prototype 1 不重复开发。
-- **结论**：阶段 D 完成研究、两个默认关闭原型与 JVM 策略测试；精确未读获得 Android 17 真机通过证据；NoSeq 尚未触发 status=3，布局/视觉未验证；其余候选未实现，不能把阶段 D 计为全部完成。
+- **结论**：阶段 D 完成研究、两个默认关闭原型与 JVM 策略测试；精确未读获得 Android 17 代理真机通过证据；NoSeq 按用户确认已由用户完成真实 status=3 的真机验证（代理不再复测）；其余候选未实现，不能把阶段 D 计为全部完成。
 
 ### 阶段 E：TIM 多版本兼容引擎 —— 纯引擎/检测器落地，安装门禁/报告 UI 未接
 
@@ -79,6 +79,7 @@
 
 - 首页目标卡与指标已接入兼容引擎；指标新增环境行（BT7274/Android release/API/TIM）与兼容行；Hook 健康状态支持运行中/已安装未确认/部分可用/不支持并区分安装与命中。
 - 诊断页已接入兼容引擎与配置依赖检查；已为返回键/开关补充 contentDescription、装饰图标标记为无障碍忽略；文档：`docs/design/BT7274_UI2_DESIGN_SPEC.md`（页面结构、组件/颜色/状态规范、无障碍/性能审计、渐进模块化建议）。
+- 应用内 27 个 `res/drawable/ic_*.xml` 已统一替换为 TDesign Icons（`tdesign-icons-svg@0.4.8`，MIT）24px SVG 转换的 Android VectorDrawable；映射、许可与转换说明见 `NOTICE.md`，图标规范见 `docs/ui2/01-design-spec.md`。
 - **未完成**：8 类功能中心重构、诊断中心完整 8 项、个性化卡片布局/预设、完整 TalkBack 走查/其它纯图标控件标签、真机 UI 回归/截图基线；未整体重写 MainActivity。
 
 ### 阶段 G：Updater 与安全发布 —— 核心安全代码落地，外部/真机未验证
@@ -93,7 +94,7 @@
 
 - 产出 `docs/testing/COMPATIBILITY_MATRIX.md`、`REGRESSION_TEST_PLAN.md`、`STABILITY_TEST_REPORT.md`。
 - 实际执行：97 JVM 测试全过、lintRelease 0 errors、Release unsigned 构建成功。
-- **Android 17 真机已完成部分验证**：官方 TIM 签名/版本识别、Provider 配置同步、精确未读 ACTIVE 与首页徽标完整整数、底栏隐藏优先级；NoSeq 仅安装；Android 17 真机记录见 [`DEVICE_VERIFICATION_2026-12-29.md`](testing/DEVICE_VERIFICATION_2026-12-29.md)。
+- **Android 17 真机已完成部分验证**：官方 TIM 签名/版本识别、Provider 配置同步、精确未读 ACTIVE 与首页徽标完整整数、底栏隐藏优先级；NoSeq 按用户确认已由用户完成真实 status=3 测试；Android 17 真机记录见 [`DEVICE_VERIFICATION_2026-12-29.md`](testing/DEVICE_VERIFICATION_2026-12-29.md)。
 - **未完成/未验证**：NoSeq 实际提示 UI、Updater 真机安装流程、Android 8–16 真机矩阵、LSPosed 多版本、性能/长时间稳定性。
 
 ## 4. 质量与兼容性摘要
@@ -103,22 +104,22 @@
 | JVM 测试 | 97 tests / 0 failures / 0 errors / 0 skipped（14 个测试类） |
 | Round 2 安全回归 | 49 项全部通过（未改协议） |
 | 本轮新增测试 | 39 项：compat 5、config 7、FeatureRegistry 契约 6、runtime 6、updater 8、NoSeq 3、精确未读 4；Prototype1 原有 9 项保留并回归通过 |
-| Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 179 warnings |
+| Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 178 warnings |
 | Release 构建 | BUILD SUCCESSFUL；unsigned APK 生成 |
 | unsigned APK 验证 | 包名/versionCode/versionName/minSdk/targetSdk 正确；apksigner 预期 `DOES NOT VERIFY` |
 | Hosted Runner | **通过**：代码修复 [run 52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317)（head `a49284a`）与文档 [run 52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807)（head `f9b7439`）均 success；只覆盖只读 unsigned CI |
-| 真机（Android 17 / API 37） | **部分通过**：官方 TIM 兼容判定、Provider 配置同步、精确未读 ACTIVE 与完整徽标（1356/561/835 等）、底栏隐藏优先；NoSeq 仅安装；Updater 未验证 |
+| 真机（Android 17 / API 37） | **部分通过**：官方 TIM 兼容判定、Provider 配置同步、精确未读 ACTIVE 与完整徽标（1356/561/835 等）、底栏隐藏优先；NoSeq 由用户另行完成真实 status=3 测试；Updater 未验证 |
 | 真机（Android 8–16 / 多 ROM / 性能） | **未验证** |
 
 ## 5. 已知问题 / 未验证事项
 
 1. Hosted GitHub Actions 已验证通过（run 52336815658 / 52338712076 等）；正式签名/Release 发布 job 仍未实现。
-2. Android 17 真机已验证兼容判定、Provider 配置同步、精确未读 ACTIVE/完整徽标与底栏隐藏优先；NoSeq 未遇到 status=3，仍只有安装证据；Android 8–16、多 ROM、LSPosed 多版本、Updater 安装器/签名分支仍未验证。
-3. 阶段 D NoSeq（D-01）已实现默认关闭原型并通过 JVM 策略测试，真机仅安装；精确未读（D-02）在 Android 17 的 QUIBadge/widget.b.a 路径真机通过，但高频、超长数字裁切、其它路径仍待验证。
+2. Android 17 真机已验证兼容判定、Provider 配置同步、精确未读 ACTIVE/完整徽标与底栏隐藏优先；NoSeq 真实 status=3 测试由用户确认完成、代理不再复测；Android 8–16、多 ROM、LSPosed 多版本、Updater 安装器/签名分支仍未验证。
+3. 阶段 D NoSeq（D-01）已实现默认关闭原型并通过 JVM 策略测试，真实 status=3 场景按用户确认记为已验证（代理不再复测）；精确未读（D-02）在 Android 17 的 QUIBadge/widget.b.a 路径代理真机通过，但高频、超长数字裁切、其它路径仍待验证。
 4. 跨进程 ACTIVE 已支持状态与 DisableBigEmoji/NoSeqHint/ExactUnreadCount 命中链；其余 Hook 尚未接入命中证据，多数模块仍显示已安装未确认命中。
 5. 配置依赖策略已接入诊断/预设/导入，但配置迁移、BackupManager schema 升级与完整预设 UI 未完成。Android 17 上 Provider 必须可用：安装/更新后若从未打开过 BT7274，TIM 首次重启会得到 `Unknown authority com.bt7274.config` 并回落旧路径/默认值；打开一次 App 后同步成功。
 6. Updater 强制要求摘要和固定发布证书；旧 Release 缺摘要会拒绝更新，这是安全策略预期，需要发布侧提供摘要文件；真机更新流程仍未验证。
-7. Lint 仍有 179 warnings（SetTextI18n、UnusedResources、ApplySharedPref、私有 API 兼容等）；未清零。
+7. Lint 仍有 178 warnings（SetTextI18n、UnusedResources、ApplySharedPref、私有 API 兼容等）；未清零。
 8. 性能测试未执行，不得宣称启动/发送/滚动性能提升。
 9. 文档部分历史文件（README/PUBLISHING/DEVELOPMENT 等）仍存在版本漂移；新阶段文档为准。
 
@@ -132,6 +133,6 @@
 
 1. ~~推送并验证真实 GitHub Hosted Runner CI~~：已完成（run 52336815658 success，head `7ba79bc`）；后续提交仍需重新观察 CI。
 2. 真机验证 Updater 摘要/签名/安装器、Android 8–16 兼容矩阵；Android 17 已做部分 Runtime/UI 验证但未覆盖性能/长时稳定性。
-3. 真机触发真实 `sendStatus==3` 消息验证 NoSeq 提示布局/复用/滚动；精确未读已做 Android 17 路径验证，继续补高频/长数字裁切/其它路径后再决定后续 TIM 功能。
+3. NoSeq 真实 `sendStatus==3` 的布局/复用/视觉已由用户自行验证，代理不再复测；精确未读已做 Android 17 路径验证，继续补高频/长数字裁切/其它路径后再决定后续 TIM 功能。
 4. 继续把运行时命中/解析/UNSUPPORTED 证据接入其余关键 Hook，并补齐多进程/历史事件 UI 可信度测试；配置冲突策略已接入诊断/预设/导入，仍待导入解析器级迁移。
 5. 清理关键 Lint warnings / 补齐性能测量与稳定性回归。

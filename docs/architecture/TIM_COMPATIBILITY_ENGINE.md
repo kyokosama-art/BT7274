@@ -692,7 +692,7 @@ data class PlannedFeature(
 
 ### 6.3 动态/功能证据
 
-- [ ] `TIM_FEATURE_RESEARCH_R1` 的 8 项候选增强没有真机 LSPosed 实验日志；AIO 菜单、多选撤回、NoSeq 提示、Pangu、灰条插入、群快捷设精华等均需后续验证。
+- [ ] `TIM_FEATURE_RESEARCH_R1` 的其余候选增强没有代理真机 LSPosed 实验日志；AIO 菜单、多选撤回、Pangu、灰条插入、群快捷设精华等仍需后续验证（NoSeq 真实 status=3 布局/复用/视觉已由用户自行验证，代理不再复测）。
 - [x] `DisableBigEmoji`（已在代码中，默认关闭）：JVM 纯策略/Release 构建证据通过；按任务书，Prototype 1 已由用户完成真机验证并正式验收通过，记录于 `PROTOTYPE1_DISABLE_BIG_EMOJI.md`，本项不作为待验证事项。
 - [ ] 没有逐能力 `DEVICE_HIT` / `DEVICE_FUNCTIONAL` 矩阵；现有历史报告只证明部分全链路（心跳/Provider/UI），不能外推所有 Hook。
 - [ ] 没有“目标缺失/描述符差异/错误签名/未验证版本”的真机负向测试证据；没有验证新版本 TIM 启动时 Hook 不误装。

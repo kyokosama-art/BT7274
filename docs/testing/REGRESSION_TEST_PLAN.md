@@ -1,4 +1,4 @@
-# BT7274 回归测试计划（Flagship Evolution）
+﻿# BT7274 回归测试计划（Flagship Evolution）
 
 > 目标：每次候选发布前用可重复步骤确认功能、配置、安全协议和构建产物。未执行项目不得写成通过。
 > 已有自动化：JVM 单元测试、Android Lint（release）、Release 构建、CI 工作流（Hosted Runner 已在 run 52336815658 / 52338712076 / 52345450317 / 52346472807 验证通过，只读 unsigned CI）。
@@ -8,7 +8,7 @@
 | 编号 | 项目 | 命令/入口 | 通过标准 | 当前状态 |
 |---|---|---|---|---|
 | A1 | JVM 单元测试 | `./gradlew :app:testReleaseUnitTest --rerun-tasks` | 全部 tests/failures/errors/skipped 为 0；总数与 CI `EXPECTED_JVM_TESTS` 一致（当前 97） | 本地通过（97/0/0/0） |
-| A2 | Release Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL，0 errors；warnings 对照质量基线 | 本地通过（0 errors / 179 warnings） |
+| A2 | Release Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL，0 errors；warnings 对照质量基线 | 本地通过（0 errors / 178 warnings） |
 | A3 | Release 构建 | `./gradlew :app:assembleRelease` | 生成 `app-release-unsigned.apk`；大小/包名/版本检查通过 | 本地通过 |
 | A4 | 未签名验证 | CI `apksigner verify` 预期失败 `DOES NOT VERIFY` | 仅验证 CI unsigned 产物；不是发布签名验证 | 本地脚本逻辑已读；Hosted 未验证 |
 | A5 | 安全协议回归 | `com.bt7274.security.*` 测试（49 项） | Round 2 身份/Payload/三态/时钟/URL/限频全部通过 | 本地通过 |
@@ -17,7 +17,7 @@
 | A8 | 兼容性判定 | `TimCompatibilityTest`（5 项） | 官方环境 SUPPORTED；未知版本 UNSUPPORTED；未知签名 PARTIAL | 本地通过 |
 | A9 | 配置依赖/冲突 | `ConfigCompatibilityTest`（7 项） | 必需依赖 BLOCKED、潜在冲突仅提示、enforceDependencies 归一化 | 本地通过；预设/诊断已接依赖归一化，导入/BackupManager 未接 |
 | A10 | Prototype 1 | `DisableBigEmojiPolicyTest`（9 项） | 原值门控、上下文隔离、嵌套/线程/异常清理通过 | 本地通过；用户已验收真机行为 |
-| A11 | NoSeq 提示策略 | `NoSeqHintPolicyTest`（3 项） | 仅 sendStatus==3 展示、关闭与其它状态不展示 | 本地通过；Android 17 真机仅 INSTALLED，未遇到 status=3，布局/复用未验证 |
+| A11 | NoSeq 提示策略 | `NoSeqHintPolicyTest`（3 项） | 仅 sendStatus==3 展示、关闭与其它状态不展示 | 本地通过；代理 Android 17 确认为 INSTALLED；真实 status=3 布局/复用/视觉由用户自行测试确认，代理不再复测 |
 | A12 | 注册表契约 | `FeatureRegistrySanityTest`（6 项） | 36/44 计数、id/key 唯一、分类/引用/依赖/默认值/standalone 契约 | 本地通过 |
 | A13 | 精确未读策略 | `ExactUnreadCountPolicyTest`（4 项） | >99 精确文本、关闭保持、≤99 不变、上限提升 | 本地通过；Android 17 真机 ACTIVE，首页徽标 1356/561/835 等完整整数，底栏隐藏优先通过；高频/裁切/其它路径未验证 |
 

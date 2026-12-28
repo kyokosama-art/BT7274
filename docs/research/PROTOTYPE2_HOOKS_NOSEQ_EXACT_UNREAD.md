@@ -1,6 +1,6 @@
 # Flagship 原型说明 — NoSeq 提示与精确未读数量
 
-> 两个原型均默认关闭、`TIM_RESTART` 生效。2026-12-29 Android 17 / TIM 4.1.0(4050) 真机结果：精确未读在已核实 QUIBadge/widget.b.a 路径 ACTIVE 并有完整徽标视觉树证据；NoSeq 仅确认安装（未遇到 `sendStatus==3`，实际提示 UI 仍 U0）。详见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
+> 两个原型均默认关闭、`TIM_RESTART` 生效。2026-12-29 Android 17 / TIM 4.1.0(4050) 真机结果：精确未读在已核实 QUIBadge/widget.b.a 路径 ACTIVE 并有完整徽标视觉树证据；NoSeq 代理侧确认安装，随后用户自行测试真实 `sendStatus==3` 的提示布局/复用/视觉并确认无需代理复测。详见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
 > 相关研究：[TIM_FEATURE_RESEARCH_R2.md](TIM_FEATURE_RESEARCH_R2.md)。相关代码：`app/src/main/java/com/bt7274/hooks/NoSeqHintHook.kt`、`ExactUnreadCountHook.kt`。
 
 ## 1. NoSeq 发送状态提示（D-01）
@@ -18,7 +18,7 @@
   - `sendStatus != 3` 时移除已存在提示；
   - 不修改消息数据、不发请求、不写数据库；仅当提示视图成功复用/添加后调用 `Telemetry.noteHookHit("no_seq_hint")`。
 - JVM 测试：`NoSeqHintPolicyTest` 3 项通过（status=3 才展示、关闭不展示、其它状态不误报）。
-- 真机（Android 17）：配置同步后 `no_seq_hint`=INSTALLED、日志确认 `AIOBubbleMsgItemVB.Y1 after` 已挂；打开一个群聊并滚动 8 屏未发现提示节点，诊断无 ACTIVE 事件，**布局/复用/视觉仍待验证**。
+- 真机（Android 17）：配置同步后 `no_seq_hint`=INSTALLED、日志确认 `AIOBubbleMsgItemVB.Y1 after` 已挂；代理侧打开一个群聊并滚动 8 屏未发现提示节点（未遇到 status=3）。**用户已自行完成真实 `sendStatus==3` 的提示布局/复用/视觉测试，并明确不再由代理复测**；本文件按用户确认记录，代理不追加未经提供的视觉细节。
 
 ## 2. 精确未读数量（D-02，仅已核实 QUIBadge/widget.b.a 路径）
 
@@ -46,11 +46,11 @@
 
 ## 4. 未验证项与风险
 
-1. **NoSeq 真机**：`E` 的实际布局/子节点 ID、底部居中是否遮挡时间戳/状态、列表复用是否重复添加、滚动/切换后是否误留提示、深色/浅色可读性均未验证（未遇到 `sendStatus==3`）。
+1. **NoSeq 真机**：真实 `sendStatus==3` 的提示布局/复用/视觉已由用户自行测试确认（代理不再复测）；代理侧保留安装、静态目标、JVM 策略测试与尺寸/复用风险记录。
 2. **精确未读真机**：高频更新（`QUIBadge.updateNum` 约百次/秒量级）下的分配/掉帧、长数字宽度/裁切/布局挤压、私聊/小程序/隐藏会话等其它路径未验证；`hideTabUnread` 优先已在 Android 17 确认。
 3. 两个原型仅在 Android 17 / LSPosed 2.2.3 部分验证，未在 Android 8–16 / 不同 LSPosed 环境验证；未做长时间运行/性能测量。
 4. 仅做策略级 JVM 测试，没有 `androidTest` 或真实 View 渲染测试。
-5. 发布说明只能写“精确未读在 Android 17 的已核实路径真机通过，NoSeq 仅安装验证”，不得把 NoSeq 写成已生效或把精确未读写成全路径支持。
+5. 发布说明可写：精确未读在 Android 17 的已核实路径由代理真机通过；NoSeq 的真实 status=3 布局/复用/视觉按用户确认记为已验证（代理未复测）；不得把精确未读写成全路径支持。
 
 ## 5. 失败回滚
 

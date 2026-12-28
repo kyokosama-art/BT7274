@@ -1,4 +1,4 @@
-# BT7274 Flagship Evolution — 实施计划、依赖与风险
+﻿# BT7274 Flagship Evolution — 实施计划、依赖与风险
 
 > 基线：`round3/engineering-excellence`，起点 HEAD `41986259288e0fc63fc11bd661c5daa43c412a3b`。
 > 工作区起点保留上一阶段未提交的 Prototype 1 修订文件（`HookEntry.kt`、`DisableBigEmojiHook.kt`、`FeatureRegistry.kt`、`DisableBigEmojiPolicyTest.kt`、`PROTOTYPE1_DISABLE_BIG_EMOJI.md`）及既有未跟踪研究文档；不清理、不覆盖、不推送。
@@ -36,7 +36,7 @@
 ### 阶段 A：工程质量与 CI 收尾
 - [x] 读取 `.github/workflows/android-ci.yml` 并核对测试数量断言（原 47 已过期）。
 - [x] 修复 `lintRelease` 唯一 error：`QUERY_ALL_PACKAGES` 使用带原因注释的 `tools:ignore`，保留权限功能用途。
-- [x] `lintRelease` 本地通过（0 errors / 179 warnings，见质量基线）。
+- [x] `lintRelease` 本地通过（0 errors / 178 warnings，见质量基线）。
 - [x] 按最终测试总数更新 `EXPECTED_JVM_TESTS` 并记录（当前实际 97）。
 - [x] 创建 `docs/engineering/QUALITY_BASELINE.md`（随最终数字更新）。
 - [x] Hosted Runner 验证：已配置 SSH origin 并推送 `round3/engineering-excellence`；GitHub Actions run 52336815658（head 7ba79bc）success，JVM 测试/计数、unsigned Release、APK 检查、Lint 全通过并上传 artifact。
@@ -56,7 +56,7 @@
 
 ### 阶段 D：TIM 深度逆向研究与功能扩展
 - [x] `docs/research/TIM_FEATURE_RESEARCH_R2.md`（并行研究任务产出/核对；D-01 NoSeq 89.70、D-02 精确未读 76.90 为首批候选）。
-- [x] D-01 NoSeq 与 D-02 精确未读均已实现默认关闭原型（`NoSeqHintHook` + 3 项策略测试；`ExactUnreadCountHook` + 4 项策略测试，仅已核实 QUIBadge/widget.b.a 路径）；Android 17 真机精确未读 ACTIVE + 首页完整徽标 + 底栏隐藏优先，NoSeq 仅 INSTALLED（未触发 status=3）。
+- [x] D-01 NoSeq 与 D-02 精确未读均已实现默认关闭原型（`NoSeqHintHook` + 3 项策略测试；`ExactUnreadCountHook` + 4 项策略测试，仅已核实 QUIBadge/widget.b.a 路径）；代理 Android 17 真机精确未读 ACTIVE + 首页完整徽标 + 底栏隐藏优先；NoSeq 代理侧 INSTALLED，真实 status=3 布局/复用/视觉由用户自行验证、代理不再复测。
 - [ ] 新功能必须：逆向证据、调用链/线程/副作用、冲突检查、JVM 测试、Release 构建、真机验证记录（精确未读已补齐 Android 17 指定路径；NoSeq 实际提示 UI、高频/裁切、其它候选仍未完成）。
 
 ### 阶段 E：TIM 多版本兼容引擎
@@ -82,7 +82,7 @@
 - [x] `docs/testing/COMPATIBILITY_MATRIX.md`
 - [x] `docs/testing/REGRESSION_TEST_PLAN.md`
 - [x] `docs/testing/STABILITY_TEST_REPORT.md`
-- [x] 实际执行 JVM 测试（97）、Lint（0 errors / 179 warnings）、Release 构建；Android 17 真机部分验证已记录，Android 8–16/多 LSPosed 环境仍未测。
+- [x] 实际执行 JVM 测试（97）、Lint（0 errors / 178 warnings）、Release 构建；Android 17 真机部分验证已记录，Android 8–16/多 LSPosed 环境仍未测。
 
 ### 阶段 I：旗舰版整合与最终验收
 - [x] `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`（含 Android 17 真机验证与残余未验证项）。
@@ -98,6 +98,6 @@
 | Runtime 状态跨进程不可见导致 UI 仍显示未确认 | 确定/中 | 明确 UI 文案“已安装（未确认命中）”；不伪造 ACTIVE；后续协议扩展独立评审 |
 | 新增测试导致 CI EXPECTED_JVM_TESTS 不同步 | 中/中 | 最终以 JUnit XML 总数为准更新，并本地运行 CI 的计数脚本核对 |
 | 修改 MainActivity 大文件引入回归 | 中/高 | 仅做小范围文案/流程改动；不整体重构；每次编译与测试 |
-| Lint 179 warnings 掩盖新错误 | 中/中 | 记录基线分类；CI 仍以 `lintRelease` 退出码为准；后续按阶段减少关键类别 |
+| Lint 178 warnings 掩盖新错误 | 中/中 | 记录基线分类；CI 仍以 `lintRelease` 退出码为准；后续按阶段减少关键类别 |
 | Hosted Runner / origin 推送 | 已缓解 | SSH origin 已配置，分支已推送，只读 CI run 52345450317（代码修复 a49284a）与 52346472807（文档 f9b7439）通过；正式发布仍需独立签名 job |
-| 真机验证范围不足 | 中/中 | Android 17 已部分验证（Provider 配置同步、精确未读、兼容识别、底栏隐藏优先）；NoSeq 实际提示、Updater、Android 8–16、性能仍未验证；不伪造动态结果 |
+| 真机验证范围不足 | 中/中 | Android 17 已部分验证（Provider 配置同步、精确未读、兼容识别、底栏隐藏优先）；NoSeq 真实 status=3 按用户确认由用户自行验证；Updater、Android 8–16、性能仍未验证；不伪造动态结果 |
