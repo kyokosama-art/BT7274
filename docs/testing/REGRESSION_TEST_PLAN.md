@@ -1,7 +1,7 @@
 # BT7274 回归测试计划（Flagship Evolution）
 
 > 目标：每次候选发布前用可重复步骤确认功能、配置、安全协议和构建产物。未执行项目不得写成通过。
-> 已有自动化：JVM 单元测试、Android Lint（release）、Release 构建、CI 工作流（Hosted Runner 已在 run 52336815658 验证通过，只读 unsigned CI）。
+> 已有自动化：JVM 单元测试、Android Lint（release）、Release 构建、CI 工作流（Hosted Runner 已在 run 52336815658 / 52338712076 / 52345450317 / 52346472807 验证通过，只读 unsigned CI）。
 
 ## 1. 自动化门禁（每次改动/发布候选）
 

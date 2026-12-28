@@ -65,6 +65,7 @@
   - 已将 `round3/engineering-excellence` 推送到 `git@github.com:kyokosama-art/BT7274.git`，触发 `BT7274 Android CI`；
   - 运行 [52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)，head `7ba79bc834b7c37e035e43230db0d495ea3d27e1`，结论 **success**；
   - 最新工作流升级运行 [52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)，head `2443b5d5630a7d001a657ca9363f57a2572a7bea`，结论 **success**；19 个 job 步骤完成，页面无 Node.js 20 弃用告警；
+  - Android 17 配置修复提交 `a49284a` 运行 [52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317) 结论 **success**；验收文档提交 `f9b7439` 运行 [52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807) 结论 **success**；
   - JVM 测试、测试数量/结果校验、unsigned Release 构建、APK 检查、Lint 全部通过，artifact 已上传；
   - 首次运行曾因 `android-actions/setup-android@v3`（Node20 强制 Node24）失败，改用 `@v4` 后重跑通过；
    - 已将 GitHub Actions 依赖升级为 Node24 兼容主版本：`actions/checkout@v7`、`actions/setup-java@v6`、`gradle/actions/setup-gradle@v5`（保留 MIT 的 v5，不引入 v6 商业缓存组件）、`actions/upload-artifact@v7`、`android-actions/setup-android@v4`；

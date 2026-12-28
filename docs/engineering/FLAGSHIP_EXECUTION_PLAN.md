@@ -99,5 +99,5 @@
 | 新增测试导致 CI EXPECTED_JVM_TESTS 不同步 | 中/中 | 最终以 JUnit XML 总数为准更新，并本地运行 CI 的计数脚本核对 |
 | 修改 MainActivity 大文件引入回归 | 中/高 | 仅做小范围文案/流程改动；不整体重构；每次编译与测试 |
 | Lint 179 warnings 掩盖新错误 | 中/中 | 记录基线分类；CI 仍以 `lintRelease` 退出码为准；后续按阶段减少关键类别 |
-| Hosted Runner / origin 推送 | 已缓解 | SSH origin 已配置，分支已推送，只读 CI run 52336815658 / 52338712076 通过；正式发布仍需独立签名 job，最新代码提交需观察 Actions |
+| Hosted Runner / origin 推送 | 已缓解 | SSH origin 已配置，分支已推送，只读 CI run 52345450317（代码修复 a49284a）与 52346472807（文档 f9b7439）通过；正式发布仍需独立签名 job |
 | 真机验证范围不足 | 中/中 | Android 17 已部分验证（Provider 配置同步、精确未读、兼容识别、底栏隐藏优先）；NoSeq 实际提示、Updater、Android 8–16、性能仍未验证；不伪造动态结果 |

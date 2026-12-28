@@ -37,7 +37,7 @@
 
 ## 3. 未执行项目（必须明确）
 
-1. **Hosted Runner**：已通过 SSH origin 推送分支并实际运行 [run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`），结论 **success**。随后升级动作主版本（checkout v7、setup-java v6、setup-gradle v5、upload-artifact v7、setup-android v4），[run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)（head `2443b5d`）再次成功，且页面无 Node.js 20 弃用告警。JVM 测试/计数、unsigned Release 构建、APK 检查、Lint 全部通过并上传 artifact。该结果只覆盖只读 unsigned CI，不包含正式签名/Release 发布或真机测试。
+1. **Hosted Runner**：已通过 SSH origin 推送分支并实际运行 [run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`），结论 **success**。随后升级动作主版本（checkout v7、setup-java v6、setup-gradle v5、upload-artifact v7、setup-android v4），[run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)（head `2443b5d`）再次成功，且页面无 Node.js 20 弃用告警。Android 17 配置修复提交 `a49284a` 的 [run 52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317) 与验收文档提交 `f9b7439` 的 [run 52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807) 均 **success**。JVM 测试/计数（97）、unsigned Release 构建、APK 检查、Lint 全部通过并上传 artifact。该结果只覆盖只读 unsigned CI，不包含正式签名/Release 发布或真机测试。
 2. **真机**：Android 17 已完成部分运行时验证（Provider 配置同步、精确未读、底栏隐藏优先）；NoSeq 实际提示、Updater 安装流程、Android 8–16 与多 ROM 未验证。Prototype 1 的真机验收由用户确认，不在本轮重测。
 3. **Android 8–16 兼容矩阵**：未逐版本实机/模拟器执行。
 4. **性能测试**：未测 TIM 冷启动、Hook 安装耗时、消息发送耗时、滚动 FPS、内存/CPU、长时间运行；因此不宣称性能提升。

@@ -38,7 +38,7 @@
 - CI 工作流已核对，`EXPECTED_JVM_TESTS` 更新为实际 **97**；保留测试 XML 总数/失败/跳过断言、unsigned APK 检查、Lint、artifact 保留策略。
 - CI 增加拒绝跟踪签名密钥/`local.properties`/APK 的检查；`.gitignore` 增加 `*.jks`、`*.keystore`、`keystore.properties`。
 - 建立 `docs/engineering/QUALITY_BASELINE.md`。
-- **Hosted Runner 已通过**：分支已推送至 `origin/round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`）结论 success。随后工作流升级到 Node24 兼容主版本（checkout v7、setup-java v6、setup-gradle v5、upload-artifact v7，setup-android 保持 v4），[run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)（head `2443b5d`）再次成功，且页面无 Node.js 20 弃用告警。JVM 测试/计数、unsigned Release、APK 检查、Lint 全通过并上传 artifact。CI 仍只覆盖只读 unsigned 验证，不含正式签名发布或真机。
+- **Hosted Runner 已通过**：分支已推送至 `origin/round3/engineering-excellence`；[run 52336815658](https://github.com/kyokosama-art/BT7274/actions/runs/52336815658)（head `7ba79bc`）结论 success。随后工作流升级到 Node24 兼容主版本（checkout v7、setup-java v6、setup-gradle v5、upload-artifact v7，setup-android 保持 v4），[run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)（head `2443b5d`）再次成功，且页面无 Node.js 20 弃用告警。Android 17 配置修复提交 `a49284a` 的 [run 52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317) 与验收文档提交 `f9b7439` 的 [run 52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807) 均结论 success；JVM 测试/计数（97）、unsigned Release、APK 检查、Lint 全通过并上传 artifact。CI 仍只覆盖只读 unsigned 验证，不含正式签名发布或真机。
 
 ### 阶段 B：Hook Runtime —— 核心框架与首条跨进程 ACTIVE 链路落地，逐 Hook 接入未完成
 
@@ -106,7 +106,7 @@
 | Android Lint | `lintRelease` BUILD SUCCESSFUL；0 errors / 179 warnings |
 | Release 构建 | BUILD SUCCESSFUL；unsigned APK 生成 |
 | unsigned APK 验证 | 包名/versionCode/versionName/minSdk/targetSdk 正确；apksigner 预期 `DOES NOT VERIFY` |
-| Hosted Runner | **通过**：最新 [run 52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)，head `2443b5d`，success；只覆盖只读 unsigned CI |
+| Hosted Runner | **通过**：代码修复 [run 52345450317](https://github.com/kyokosama-art/BT7274/actions/runs/52345450317)（head `a49284a`）与文档 [run 52346472807](https://github.com/kyokosama-art/BT7274/actions/runs/52346472807)（head `f9b7439`）均 success；只覆盖只读 unsigned CI |
 | 真机（Android 17 / API 37） | **部分通过**：官方 TIM 兼容判定、Provider 配置同步、精确未读 ACTIVE 与完整徽标（1356/561/835 等）、底栏隐藏优先；NoSeq 仅安装；Updater 未验证 |
 | 真机（Android 8–16 / 多 ROM / 性能） | **未验证** |
 
