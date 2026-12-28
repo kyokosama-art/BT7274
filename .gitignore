@@ -15,6 +15,11 @@ stub-out/
 *.dex
 *.class
 
+# --- 签名密钥/本地签名配置：禁止入库 ---
+*.jks
+*.keystore
+keystore.properties
+
 # --- 编译期 jar 由 stub-src 生成，不入库 ---
 app/libs/*.jar
 

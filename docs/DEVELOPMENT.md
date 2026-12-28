@@ -1,5 +1,7 @@
 # BT7274 开发文档 — Better TIM
 
+> **历史文档说明（Flagship Evolution）**：本文后半仍保留早期 v1.9 / debug keystore / 旧模块计数等历史步骤，不能作为当前构建与发布依据。当前工程基线、构建/测试命令与未验证事项请以 `docs/engineering/QUALITY_BASELINE.md`、`docs/engineering/FLAGSHIP_EXECUTION_PLAN.md`、`docs/engineering/RELEASE_PIPELINE.md` 与 `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md` 为准（当前源码版本 5.2.0 / versionCode 38）。
+
 > 面向用户的简介见仓库根目录 [README](../README.md)；本文件保留完整的模块清单、Hook 依据、构建流水线与更新记录。
 
 针对 **TIM 4.1.0.4050**（与 QQ 9.5.0.44475 同源 NT 底座）的 LSPosed 模块。

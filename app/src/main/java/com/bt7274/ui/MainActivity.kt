@@ -24,6 +24,10 @@ import android.widget.TextView
 import com.bt7274.Config
 import com.bt7274.Telemetry
 import com.bt7274.backup.BackupManager
+import com.bt7274.compat.TimCompatibilityEngine
+import com.bt7274.compat.TimEnvironmentDetector
+import com.bt7274.compat.TimSupportStatus
+import com.bt7274.config.ConfigCompatibility
 import com.bt7274.diagnostics.DiagnosticsStore
 import com.bt7274.rules.RuleEngine
 import com.bt7274.update.GitHubUpdater
@@ -298,6 +302,7 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
         background = rounded(surfaceLow, dp(999))
         isClickable = true
+        contentDescription = "返回"
         // 必须显式用 FrameLayout.LayoutParams + Gravity.CENTER：iconImage 默认返回 LinearLayout.LayoutParams，
         // FrameLayout 转换后默认 gravity 是 TOP|START，图标会贴在圆的左上角（旧版偏移约 11dp）。
         addView(iconImage("ic_arrow_back", dp(22), textMain), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
@@ -439,21 +444,32 @@ class MainActivity : Activity() {
         background = rounded(surface, dp(20))
         elevation = dpf(0.3f)
         setPadding(dp(14), dp(12), dp(14), dp(12))
-        val info = readTimInfo()
-        val matches = info.installed && (
-            info.versionCode == FeatureRegistry.EXPECTED_TIM_VERSION_CODE ||
-                info.versionName == FeatureRegistry.EXPECTED_TIM_VERSION_NAME ||
-                info.versionName?.startsWith("${FeatureRegistry.EXPECTED_TIM_VERSION_NAME}.") == true
-            )
+        val env = TimEnvironmentDetector.detect(this@MainActivity)
+        val compat = TimCompatibilityEngine.evaluate(env)
+        val installed = env.packageName == TimCompatibilityEngine.TARGET_PACKAGE
         val pillBg: Int
         val pillFg: Int
         val pillText: String
-        if (!info.installed) {
+        if (!installed) {
             pillText = "● TIM 未安装"; pillBg = errorContainer; pillFg = onErrorContainer
-        } else if (matches) {
-            pillText = "● 目标已识别"; pillBg = successContainer; pillFg = onSuccessContainer
         } else {
-            pillText = "● 版本不匹配"; pillBg = warnContainer; pillFg = onWarnContainer
+            when (compat.status) {
+                TimSupportStatus.SUPPORTED -> {
+                    pillText = "● 目标已验证"; pillBg = successContainer; pillFg = onSuccessContainer
+                }
+                TimSupportStatus.PARTIAL -> {
+                    pillText = "● 版本匹配 · 签名未验证"; pillBg = warnContainer; pillFg = onWarnContainer
+                }
+                TimSupportStatus.UNSUPPORTED -> {
+                    pillText = when (compat.reason) {
+                        "tim_version_unsupported" -> "● TIM 版本未验证"
+                        "android_sdk_unsupported" -> "● Android 版本不支持"
+                        "package_mismatch" -> "● 包身份异常"
+                        else -> "● 环境不支持"
+                    }
+                    pillBg = warnContainer; pillFg = onWarnContainer
+                }
+            }
         }
         val col = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
@@ -467,17 +483,23 @@ class MainActivity : Activity() {
             includeFontPadding = false
         })
         col.addView(TextView(this@MainActivity).apply {
-            text = if (info.installed) "${info.versionName ?: "未知版本"} (${info.versionCode ?: "?"}) · ${FeatureRegistry.TARGET_PACKAGE}" else "预期 ${FeatureRegistry.EXPECTED_TIM_VERSION} · ${FeatureRegistry.TARGET_PACKAGE}"
+            text = if (installed) "${env.versionName.ifEmpty { "未知版本" }} (${env.versionCode}) · ${FeatureRegistry.TARGET_PACKAGE}" else "预期 ${FeatureRegistry.EXPECTED_TIM_VERSION} · ${FeatureRegistry.TARGET_PACKAGE}"
             textSize = 11.5f
             typeface = Typeface.MONOSPACE
-            setTextColor(if (!info.installed) errorColor else textSub)
+            setTextColor(if (!installed) errorColor else textSub)
             setPadding(0, dp(4), 0, 0)
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         })
-        if (info.installed && !matches) {
+        if (installed && compat.status != TimSupportStatus.SUPPORTED) {
+            val warning = when (compat.reason) {
+                "tim_signer_unverified" -> "版本 4.1.0/4050 匹配但签名未核验：不宣称已验证，更新器会校验发布签名"
+                "tim_version_unsupported" -> "当前仅 TIM 4.1.0/4050 已验证；其它版本按未支持/未验证处理"
+                "android_sdk_unsupported" -> "最低支持 Android 8.0（API 26）"
+                else -> "环境未通过已验证指纹检查（${compat.reason}）"
+            }
             col.addView(TextView(this@MainActivity).apply {
-                text = "预期 ${FeatureRegistry.EXPECTED_TIM_VERSION}，版本不一致时部分 Hook 可能 MISS"
+                text = warning
                 textSize = 11.5f
                 setTextColor(warn)
                 setLineSpacing(dpf(1.5f), 1f)
@@ -547,6 +569,21 @@ class MainActivity : Activity() {
         }
         addView(statusLine("配置", "已启用 $enabled / ${FeatureRegistry.toggles.size} 项 · 仅本地偏好，不代表 Hook 已加载", textSub))
         addView(statusLine("运行", stateDetail, if (stateValue == "有异常") errorColor else if (stateValue == "待检查") warn else textSub))
+        val env = TimEnvironmentDetector.detect(this@MainActivity)
+        val compat = TimCompatibilityEngine.evaluate(env)
+        val timInstalled = env.packageName == TimCompatibilityEngine.TARGET_PACKAGE
+        val timText = if (timInstalled) "${env.versionName.ifEmpty { "未知版本" }} (${env.versionCode})" else "未安装"
+        val envText = "BT7274 v${appVersionName()} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · TIM $timText"
+        addView(statusLine("环境", envText, if (timInstalled) textSub else warn))
+        val compatText = when {
+            !timInstalled -> "TIM 未安装，无法验证兼容性"
+            compat.status == TimSupportStatus.SUPPORTED -> "TIM 4.1.0/4050 + 官方签名已核验"
+            compat.status == TimSupportStatus.PARTIAL -> "版本匹配但签名未核验；不按已验证环境处理"
+            compat.reason == "android_sdk_unsupported" -> "Android 版本低于最低 API 26"
+            compat.reason == "tim_version_unsupported" -> "当前 TIM 版本未验证；仅 4.1.0/4050 已确认"
+            else -> "环境未通过兼容判定（${compat.reason}）"
+        }
+        addView(statusLine("兼容", compatText, if (compat.status == TimSupportStatus.SUPPORTED) textSub else warn))
     }
 
     private fun buildHomeOverview(): View = LinearLayout(this).apply {
@@ -964,7 +1001,7 @@ class MainActivity : Activity() {
         val directSwitch = module.toggleKeys.size == 1 && !module.ruleDriven && toggleSpec != null && !toggleSpec.warning
         if (directSwitch && toggleSpec != null) {
             val key = toggleSpec.key
-            val sw = stageSwitch(prefs.getBoolean(key, toggleSpec.defaultOn), true) { checked ->
+            val sw = stageSwitch(prefs.getBoolean(key, toggleSpec.defaultOn), true, toggleSpec.title) { checked ->
                 setTogglePreference(key, checked, "ui")
             }
             addView(sw)
@@ -989,9 +1026,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun stageSwitch(checked: Boolean, enabled: Boolean, onChanged: (Boolean) -> Unit): Switch = Switch(this).apply {
+    private fun stageSwitch(checked: Boolean, enabled: Boolean, label: String = "", onChanged: (Boolean) -> Unit): Switch = Switch(this).apply {
         isChecked = checked
         isEnabled = enabled
+        contentDescription = label.ifEmpty { null }
         alpha = if (enabled) 1f else 0.45f
         trackTintList = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -1199,7 +1237,7 @@ class MainActivity : Activity() {
             })
         }
         addView(texts)
-        val sw = stageSwitch(currentValue, parentBlock == null) { checked ->
+        val sw = stageSwitch(currentValue, parentBlock == null, t.title) { checked ->
             onToggleRequested(module, t, checked)
         }
         sw.tag = t.key
@@ -1386,8 +1424,9 @@ class MainActivity : Activity() {
         }
         head.addView(iconImage(
             when (health.label) {
-                "正常" -> "ic_check_circle"
-                "异常", "MISS" -> "ic_error"
+                "异常", "MISS", "不支持" -> "ic_error"
+                "运行中" -> "ic_check_circle"
+                "部分可用" -> "ic_warning"
                 else -> "ic_info"
             },
             dp(19), health.color
@@ -1562,7 +1601,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(3), 0, 0)
         })
         monetRow.addView(monetCol)
-        monetRow.addView(stageSwitch(monet, true) { checked ->
+        monetRow.addView(stageSwitch(monet, true, "Monet 动态取色") { checked ->
             prefs.edit().putBoolean("monet", checked).commit()
             makePrefsWorldReadable()
             recreate()
@@ -1810,13 +1849,23 @@ class MainActivity : Activity() {
         val linkChanges: List<Triple<String, String, String>>,
         val appearanceChanges: List<Triple<String, String, String>>,
         val settingsChanges: List<Triple<String, String, String>>,
-        val warnings: List<FeatureRegistry.ToggleSpec>
+        val warnings: List<FeatureRegistry.ToggleSpec>,
+        val effectiveToggles: Map<String, Boolean>,
+        val dependencyBlocked: List<String>
     )
 
     private fun planBackup(data: BackupManager.BackupData): BackupPlan {
-        val toggleChanges = ArrayList<Triple<String, Boolean, Boolean>>()
+        val currentToggles = FeatureRegistry.toggles.associate { it.key to prefs.getBoolean(it.key, it.defaultOn) }
+        val proposed = LinkedHashMap(currentToggles)
         for ((k, v) in data.toggles) {
-            val cur = prefs.getBoolean(k, FeatureRegistry.toggle(k)?.defaultOn ?: false)
+            if (FeatureRegistry.toggle(k) != null) proposed[k] = v
+        }
+        val enforced = ConfigCompatibility.enforceDependencies(proposed, toggleDependencies())
+        val effectiveToggles = data.toggles.mapValues { (k, _) -> enforced[k] == true }
+        val dependencyBlocked = data.toggles.filter { it.value && !(effectiveToggles[it.key] ?: false) }.keys.toList()
+        val toggleChanges = ArrayList<Triple<String, Boolean, Boolean>>()
+        for ((k, v) in effectiveToggles) {
+            val cur = currentToggles[k] ?: FeatureRegistry.toggle(k)?.defaultOn ?: false
             if (cur != v) toggleChanges.add(Triple(k, cur, v))
         }
         val linkChanges = ArrayList<Triple<String, String, String>>()
@@ -1842,7 +1891,11 @@ class MainActivity : Activity() {
                 if (cur != v.toString()) setChanges.add(Triple(k, cur, v.toString()))
             }
         }
-        return BackupPlan(toggleChanges, linkChanges, appChanges, setChanges, BackupManager.warningToggles(data))
+        return BackupPlan(
+            toggleChanges, linkChanges, appChanges, setChanges,
+            BackupManager.warningToggles(data.copy(toggles = effectiveToggles)),
+            effectiveToggles, dependencyBlocked
+        )
     }
 
     private fun showImportPreview(data: BackupManager.BackupData) {
@@ -1860,6 +1913,10 @@ class MainActivity : Activity() {
         sb.append("\n更新策略：").append(plan.settingsChanges.size).append(" 项变更")
         if (data.unknownKeys.isNotEmpty()) sb.append("\n忽略未知 key：").append(data.unknownKeys.size).append(" 项")
         if (data.typeErrors.isNotEmpty()) sb.append("\n类型不符跳过：").append(data.typeErrors.size).append(" 项")
+        if (plan.dependencyBlocked.isNotEmpty()) {
+            sb.append("\n依赖保护自动关闭：")
+            sb.append(plan.dependencyBlocked.joinToString("、") { FeatureRegistry.toggle(it)?.title ?: it })
+        }
         if (plan.toggleChanges.isNotEmpty()) {
             sb.append("\n\n将变更的开关：\n")
             plan.toggleChanges.take(10).forEach { (k, before, after) ->
@@ -1917,7 +1974,7 @@ class MainActivity : Activity() {
 
     private fun applyBackup(data: BackupManager.BackupData, plan: BackupPlan) {
         val edit = prefs.edit()
-        for ((k, v) in data.toggles) edit.putBoolean(k, v)
+        for ((k, v) in plan.effectiveToggles) edit.putBoolean(k, v)
         for ((k, v) in data.linkRules) edit.putString(k, v)
         for ((k, v) in data.appearance) {
             when (k) {
@@ -1958,6 +2015,9 @@ class MainActivity : Activity() {
     }
 
     // ==================== 配置预设 ====================
+
+    private fun toggleDependencies(): Map<String, List<String>> =
+        FeatureRegistry.toggles.filter { it.dependsOn.isNotEmpty() }.associate { it.key to it.dependsOn }
 
     private fun presetOnKeys(id: String): Set<String> {
         val lowDaily = FeatureRegistry.toggles.filter { it.defaultOn && it.risk == FeatureRegistry.Risk.LOW }.map { it.key }.toSet()
@@ -2005,8 +2065,11 @@ class MainActivity : Activity() {
     private fun showPresetPreview(id: String) {
         val name = when (id) { "minimal" -> "极简模式"; "daily" -> "日常模式（推荐）"; else -> "完整增强" }
         val onSet = presetOnKeys(id)
-        val onCount = FeatureRegistry.toggles.count { it.key in onSet && !prefs.getBoolean(it.key, it.defaultOn) }
-        val offCount = FeatureRegistry.toggles.count { it.key !in onSet && prefs.getBoolean(it.key, it.defaultOn) }
+        val rawTarget = FeatureRegistry.toggles.associate { it.key to (it.key in onSet) }
+        val target = ConfigCompatibility.enforceDependencies(rawTarget, toggleDependencies())
+        val blockedByDependency = rawTarget.filter { it.value && target[it.key] == false }.keys
+        val onCount = FeatureRegistry.toggles.count { target[it.key] == true && !prefs.getBoolean(it.key, it.defaultOn) }
+        val offCount = FeatureRegistry.toggles.count { target[it.key] != true && prefs.getBoolean(it.key, it.defaultOn) }
         val mediumKeys = if (id == "full") listOf("hideQZoneVipTip") else emptyList()
         val sb = StringBuilder()
         sb.append(when (id) {
@@ -2017,6 +2080,10 @@ class MainActivity : Activity() {
         sb.append("\n\n与当前配置相比：将开启 $onCount 项 · 将关闭 $offCount 项。")
         sb.append("\n\n不修改：链接规则、外观、更新策略。")
         sb.append("\n生效方式：重启 TIM 后生效。")
+        if (blockedByDependency.isNotEmpty()) {
+            sb.append("\n\n依赖保护：以下项目因父依赖未启用而被自动关闭：")
+            sb.append(blockedByDependency.joinToString("、") { FeatureRegistry.toggle(it)?.title ?: it })
+        }
         if (mediumKeys.isNotEmpty()) {
             sb.append("\n\n完整增强包含默认关闭的 MEDIUM 项：")
             mediumKeys.forEach { k -> FeatureRegistry.toggle(k)?.let { sb.append("\n• ${it.title} — ${it.summary}") } }
@@ -2053,12 +2120,14 @@ class MainActivity : Activity() {
 
     private fun applyPreset(id: String, onSet: Set<String>, extraOn: Set<String>) {
         val before = FeatureRegistry.toggles.associate { it.key to prefs.getBoolean(it.key, it.defaultOn) }
+        val requested = FeatureRegistry.toggles.associate { it.key to ((it.key in onSet) || (it.key in extraOn)) }
+        val target = ConfigCompatibility.enforceDependencies(requested, toggleDependencies())
         val edit = prefs.edit()
-        for (t in FeatureRegistry.toggles) edit.putBoolean(t.key, (t.key in onSet) || (t.key in extraOn))
+        for (t in FeatureRegistry.toggles) edit.putBoolean(t.key, target[t.key] == true)
         edit.commit()
         makePrefsWorldReadable()
         for (t in FeatureRegistry.toggles) {
-            val newValue = (t.key in onSet) || (t.key in extraOn)
+            val newValue = target[t.key] == true
             val oldValue = before[t.key] ?: t.defaultOn
             if (oldValue != newValue) {
                 DiagnosticsStore.recordConfigChange(this, t.key, if (oldValue) "开" else "关", if (newValue) "开" else "关", t.title, "preset")
@@ -2066,7 +2135,7 @@ class MainActivity : Activity() {
         }
         // 先计算差异用于反馈（与旧值比较已不可得，展示目标摘要）
         val name = when (id) { "minimal" -> "极简模式"; "daily" -> "日常模式（推荐）"; "full" -> "完整增强"; else -> "自定义" }
-        val enabled = FeatureRegistry.toggles.count { it.key in onSet || it.key in extraOn }
+        val enabled = target.values.count { it }
         backupStatusText = ""
         try {
             AlertDialog.Builder(this)
@@ -3460,16 +3529,16 @@ class MainActivity : Activity() {
     private fun runDiagnosis() {
         val snapshot = DiagnosticsStore.snapshot(this)
         val checks = ArrayList<DiagCheck>()
-        val info = readTimInfo()
-        val match = info.installed && (
-            info.versionCode == FeatureRegistry.EXPECTED_TIM_VERSION_CODE ||
-                info.versionName == FeatureRegistry.EXPECTED_TIM_VERSION_NAME ||
-                info.versionName?.startsWith("${FeatureRegistry.EXPECTED_TIM_VERSION_NAME}.") == true
-            )
+        val env = TimEnvironmentDetector.detect(this@MainActivity, "app")
+        val compat = TimCompatibilityEngine.evaluate(env)
+        val timInstalled = env.packageName == TimCompatibilityEngine.TARGET_PACKAGE
         when {
-            !info.installed -> checks.add(DiagCheck("TIM 安装与版本", "未安装 ${FeatureRegistry.TARGET_PACKAGE}；BT7274 的目标应用是官方 TIM。", "FAIL"))
-            match -> checks.add(DiagCheck("TIM 安装与版本", "已安装 ${info.versionName} (${info.versionCode})，与目标 ${FeatureRegistry.EXPECTED_TIM_VERSION} 匹配。", "PASS"))
-            else -> checks.add(DiagCheck("TIM 安装与版本", "已安装 ${info.versionName} (${info.versionCode})，与预期 ${FeatureRegistry.EXPECTED_TIM_VERSION} 不一致；部分 Hook 可能 MISS。", "WARN"))
+            !timInstalled -> checks.add(DiagCheck("TIM 安装与版本", "未安装 ${FeatureRegistry.TARGET_PACKAGE}；BT7274 的目标应用是官方 TIM。", "FAIL"))
+            compat.status == TimSupportStatus.SUPPORTED ->
+                checks.add(DiagCheck("TIM 安装与版本", "已安装 ${env.versionName} (${env.versionCode})，包名、版本与官方签名指纹均已核验（${compat.reason}）。", "PASS"))
+            compat.status == TimSupportStatus.PARTIAL ->
+                checks.add(DiagCheck("TIM 安装与版本", "已安装 ${env.versionName} (${env.versionCode})，版本匹配但签名未核验（${compat.reason}）；不会按“已验证环境”处理。", "WARN"))
+            else -> checks.add(DiagCheck("TIM 安装与版本", "已安装 ${env.versionName.ifEmpty { "未知版本" }} (${env.versionCode})，环境未通过兼容判定（${compat.reason}）；预期 ${FeatureRegistry.EXPECTED_TIM_VERSION} + 官方签名，部分 Hook 可能 MISS。", "WARN"))
         }
         val modVer = appVersionName()
         checks.add(DiagCheck("模块版本与注册表", "BT7274 $modVer · 注册 ${FeatureRegistry.modules.size} 个 Hook 模块 / ${FeatureRegistry.toggles.size} 个配置项；TIM 进程上报的模块版本为 ${Telemetry.MODULE_VERSION}。", "PASS"))
@@ -3509,6 +3578,17 @@ class MainActivity : Activity() {
             pending.isEmpty() -> checks.add(DiagCheck("配置生效", "当前 ${FeatureRegistry.toggles.size} 项布尔开关与 TIM 已加载快照一致（快照时间 ${formatDateTime(snapshot.applied!!.ts)} · ${snapshot.applied!!.proc} · 模块 ${snapshot.applied!!.moduleVersion}）。", "PASS"))
             else -> checks.add(DiagCheck("配置生效", "有 ${pending.size} 项配置已保存但尚未生效，需要重启 TIM：${pending.joinToString("、") { (k, before, after) -> "${FeatureRegistry.toggle(k)?.title ?: k}（${if (before) "开" else "关"}→${if (after) "开" else "关"}）" }}。", "WARN"))
         }
+        val enabledMap = FeatureRegistry.toggles.associate { it.key to FeatureRegistry.isEnabled(prefs, it.key) }
+        val dependencies = toggleDependencies()
+        val configFindings = ConfigCompatibility.detectDependencyViolations(enabledMap, dependencies)
+        checks.add(
+            DiagCheck(
+                "配置依赖",
+                if (configFindings.isEmpty()) "所有已启用开关均满足显式依赖（已检查 ${dependencies.size} 组依赖）。"
+                else configFindings.joinToString("；") { it.message },
+                if (configFindings.isEmpty()) "PASS" else "WARN"
+            )
+        )
         diagnosisChecks = checks
     }
 
@@ -3621,15 +3701,25 @@ class MainActivity : Activity() {
             val detail = if (snapshot.heartbeat == null) "未收到 TIM 心跳与该模块上报" else "已收到心跳，但未收到该模块安装报告（可能未达作用进程）"
             return ModuleHealth("待检查", warn, detail, evs)
         }
-        val error = evs.lastOrNull { it.status == "ERROR" }
-        val miss = evs.lastOrNull { it.status == "MISS" }
-        val installed = evs.lastOrNull { it.status == "INSTALLED" }
-        val skipped = evs.lastOrNull { it.status == "SKIPPED" }
-        return when {
-            error != null -> ModuleHealth("异常", errorColor, "ERROR: ${error.message.take(120)} · ${error.hookTag} @ ${error.proc}", evs)
-            miss != null -> ModuleHealth("MISS", warn, "MISS: ${miss.message.take(120)} · ${miss.hookTag} @ ${miss.proc}", evs)
-            installed != null -> ModuleHealth("正常", successColor, "INSTALLED · ${evs.count { it.status == "INSTALLED" }} 次上报 · 最近 ${formatTime(installed.ts)} @ ${installed.proc}", evs)
-            skipped != null -> ModuleHealth("已跳过", textSub, "SKIPPED · 功能关闭或宿主版本不满足时跳过，不统计为异常 · ${formatTime(skipped.ts)} @ ${skipped.proc}", evs)
+        // 以最新时间戳的事件作为当前态；历史 ERROR/MISS 仍保留在事件详情与计数中，不永久压制新状态。
+        val latest = evs.maxByOrNull { it.ts }
+            ?: return ModuleHealth("待检查", warn, "仅有非安装类事件，暂无结论", evs)
+        return when (latest.status) {
+            "ERROR" -> ModuleHealth("异常", errorColor, "ERROR: ${latest.message.take(120)} · ${latest.hookTag} @ ${latest.proc}", evs)
+            "MISS" -> ModuleHealth("MISS", warn, "MISS: ${latest.message.take(120)} · ${latest.hookTag} @ ${latest.proc}", evs)
+            "UNSUPPORTED" -> ModuleHealth("不支持", errorColor, "UNSUPPORTED: ${latest.message.take(120)} · ${latest.hookTag} @ ${latest.proc}", evs)
+            "DEGRADED" -> ModuleHealth("部分可用", warn, "DEGRADED: ${latest.message.take(120)} · ${latest.hookTag} @ ${latest.proc}", evs)
+            "ACTIVE" -> ModuleHealth(
+                "运行中", successColor,
+                "ACTIVE · 已收到实际运行命中证据（${formatTime(latest.ts)} @ ${latest.proc}）；仅表示已有命中报告，不代表所有输入均通过",
+                evs
+            )
+            "INSTALLED" -> ModuleHealth(
+                "已安装（未确认命中）", primary,
+                "INSTALLED 仅证明安装流程完成（${evs.count { it.status == "INSTALLED" }} 次上报，最近 ${formatTime(latest.ts)} @ ${latest.proc}）；尚无实际命中证据 ACTIVE，不视为功能已生效",
+                evs
+            )
+            "SKIPPED" -> ModuleHealth("已跳过", textSub, "SKIPPED · 功能关闭或宿主版本不满足时跳过，不统计为异常 · ${formatTime(latest.ts)} @ ${latest.proc}", evs)
             else -> ModuleHealth("待检查", warn, "仅有非安装类事件，暂无结论", evs)
         }
     }
@@ -3642,7 +3732,7 @@ class MainActivity : Activity() {
         val counts = healths.values.groupingBy { it.label }.eachCount()
         setPadding(dp(16), dp(12), dp(16), dp(2))
         addView(TextView(this@MainActivity).apply {
-            text = "正常 ${counts["正常"] ?: 0} · MISS ${counts["MISS"] ?: 0} · 异常 ${counts["异常"] ?: 0} · 待检查 ${counts["待检查"] ?: 0} · 已关闭 ${counts["已关闭"] ?: 0} · 已跳过 ${counts["已跳过"] ?: 0}"
+            text = "运行中 ${counts["运行中"] ?: 0} · 已安装（未确认命中） ${counts["已安装（未确认命中）"] ?: 0} · 部分可用 ${counts["部分可用"] ?: 0} · 不支持 ${counts["不支持"] ?: 0} · MISS ${counts["MISS"] ?: 0} · 异常 ${counts["异常"] ?: 0} · 待检查 ${counts["待检查"] ?: 0} · 已关闭 ${counts["已关闭"] ?: 0} · 已跳过 ${counts["已跳过"] ?: 0}"
             textSize = 12f
             setTextColor(textSub)
             setLineSpacing(dpf(1.45f), 1f)
@@ -4626,6 +4716,9 @@ class MainActivity : Activity() {
 
     private fun iconImage(name: String, size: Int, tint: Int): ImageView = ImageView(this).apply {
         layoutParams = LinearLayout.LayoutParams(size, size)
+        // 图标仅作装饰/视觉提示；可点击容器或相邻文本提供可读标签，避免 TalkBack 读出无意义的图标名。
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        contentDescription = null
         val id = resources.getIdentifier(name, "drawable", packageName)
         if (id != 0) setImageResource(id)
         setColorFilter(tint)
@@ -4683,6 +4776,7 @@ class MainActivity : Activity() {
     private fun makeSwitch(key: String, def: Boolean, checkedColor: Int, uncheckedColor: Int, thumbColor: Int): Switch =
         Switch(this).apply {
             isChecked = prefs.getBoolean(key, def)
+            contentDescription = FeatureRegistry.toggle(key)?.title ?: key
             trackTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                 intArrayOf(checkedColor, uncheckedColor)
@@ -4956,7 +5050,8 @@ class MainActivity : Activity() {
 
     private fun showUpdateDialog(rel: GitHubUpdater.ReleaseInfo) {
         val notes = rel.notes.trim().let { if (it.isEmpty()) "作者没有填写更新说明。" else it.take(900) }
-        val msg = "$notes\n\n版本：v${rel.version}\n安装包：${GitHubUpdater.formatSize(rel.apkSize)}"
+        val sha = rel.apkSha256?.let { "${it.take(16)}…" } ?: "缺失（已禁止更新）"
+        val msg = "$notes\n\n版本：v${rel.version}\n安装包：${GitHubUpdater.formatSize(rel.apkSize)}\nSHA-256：$sha"
         try {
             AlertDialog.Builder(this)
                 .setTitle("发现新版本 v${rel.version}")
@@ -5002,6 +5097,15 @@ class MainActivity : Activity() {
                     if (manual) showSimpleDialog("发现新版本 v${rel.version}", "该 Release 没有上传 APK 附件。\n发布页：${rel.htmlUrl}")
                     return@runOnUiThread
                 }
+                if (rel.apkSha256 == null) {
+                    latestRelease = null
+                    setUpdateStatus("发现 v${rel.version}，但 Release 缺少 SHA-256 摘要，已拒绝更新", warn)
+                    if (manual) showSimpleDialog(
+                        "已阻止更新",
+                        "该 Release 未提供可用的 SHA-256 摘要。\n为保证安装包完整性，BT7274 不会下载或安装该更新。\n发布页：${rel.htmlUrl}"
+                    )
+                    return@runOnUiThread
+                }
                 setUpdateStatus("发现新版本 v${rel.version}（${GitHubUpdater.formatSize(rel.apkSize)}）", onPrimaryContainer)
                 if (prefs.getBoolean("autoUpdate", true)) {
                     startDownload(rel)
@@ -5014,6 +5118,11 @@ class MainActivity : Activity() {
 
     private fun startDownload(rel: GitHubUpdater.ReleaseInfo) {
         val url = rel.apkUrl ?: return
+        val expectedSha = rel.apkSha256
+        if (expectedSha == null) {
+            setUpdateStatus("更新失败：Release 缺少 SHA-256 摘要，已拒绝下载", warn)
+            return
+        }
         if (downloadingUpdate) return
         downloadingUpdate = true
         setUpdateButtonEnabled(false)
@@ -5023,7 +5132,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 var lastUi = 0L
-                GitHubUpdater.downloadApk(url, dest) { pct ->
+                GitHubUpdater.downloadApk(url, dest, expectedSha) { pct ->
                     val now = System.currentTimeMillis()
                     if (pct == 100 || now - lastUi >= 120) {
                         lastUi = now
@@ -5032,7 +5141,7 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                val err = GitHubUpdater.validateDownloadedApk(this, dest)
+                val err = GitHubUpdater.validateDownloadedApk(this, dest, rel.version, expectedSha)
                 runOnUiThread {
                     downloadingUpdate = false
                     setUpdateButtonEnabled(true)
