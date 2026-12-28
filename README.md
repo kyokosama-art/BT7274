@@ -30,7 +30,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 > **当前版本 5.2.0（UI 2.0 优化版）**：按《BT7274 UI 2.0 优化任务书 v5.1.2》完成 Phase A–G 精修：首页/顶栏/目标卡压缩，配置与运行状态分行；底部导航减重、图标 22dp、选中胶囊统一；功能分类计数口径明确、风险文字胶囊、详情真实运行状态（修复固定「待检查」假文案）与 key/当前值/默认值；规则中心自定义规则停用/启用（`#` 注释兼容原格式）、优先级、删除确认；诊断事件搜索、SKIPPED 语义、清空确认、复制聚合报告；设置 Monet 开启时禁用色板并明确提示；补齐 `app/libs` Xposed stub 使 Gradle `assembleRelease` 可构建。Hook/Config key/默认值/RuleEngine/备份/遥测协议保持兼容。详见 `docs/OPTIMIZATION_AUDIT.md` 与 `docs/OPTIMIZATION_PHASE_B…G.md`。
 >
-> **Flagship Evolution 工程阶段**：已加入 Hook Runtime 生命周期/ACTIVE 证据链、配置依赖归一化、TIM 兼容引擎、安全 Updater（SHA-256 + 固定发布证书）、首页/诊断兼容状态、NoSeq 默认关闭原型及阶段文档。当前状态与未验证项见 `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md` 与 `docs/engineering/QUALITY_BASELINE.md`；本阶段未正式发布。
+> **Flagship Evolution 工程阶段**：已加入 Hook Runtime 生命周期/ACTIVE 证据链、配置依赖归一化、TIM 兼容引擎、安全 Updater（SHA-256 + 固定发布证书）、首页/诊断兼容状态、NoSeq 与精确未读默认关闭原型及阶段文档。2026-12-29 Android 17 真机修复了 LSPosed 新管理器偏好重定向导致的 Provider 配置同步问题（`a49284a`）；精确未读在已核实 `QUIBadge/widget.b.a` 路径上报 ACTIVE，NoSeq 真实 `sendStatus==3` 场景由用户自行验证（代理不再复测）。应用内图标已改用 TDesign Icons：未选中 outline/描边，选中 filled/填充。当前仍为候选状态，未正式发布；状态与未验证项见 `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`、`docs/testing/DEVICE_VERIFICATION_2026-12-29.md` 与 `docs/engineering/QUALITY_BASELINE.md`。
 
 ## ✨ 功能
 
@@ -104,9 +104,13 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
   * **更新后首次启动显示更新日志**：打开新版本面板时自动弹窗展示当前版本更新说明（v4.1 起），点“开始使用”后记录 `lastRunVersionCode`，同一版本不再重复弹出；首次安装同样会展示。
 
 * 🔧 **界面质感修复（v4.1.1）**
-  * 全部改用真正的 Material 图标矢量（[Google Material Icons](https://github.com/google/material-design-icons)，Apache-2.0）：刷新 / 盾牌 / 链接 / 聊天 / 调节 / 群组 / 实验 / 信息 / 箭头 / 对勾 / 调色盘 / 星芒等，替换 4.1 的汉字字形方块与 Dock 文字图标。
+  * 历史版本改用 Material 图标矢量（[Google Material Icons](https://github.com/google/material-design-icons)，Apache-2.0）；当前版本已由下方 TDesign Icons 升级替代。
   * 设置行去掉每行重复的图标方块，改为小色点 + 标题/说明；Material Hero 去掉渐变改为纯 primary + 装饰环；Miuix Hero 改用 accent2 派生的 `secondaryContainer` 软色 + 官方 `check_circle` 大图标。
   * 浅色主色改用 `system_accent1_600` 提升对比度；修复点击 Material 风格时 `apply()` 异步写偏好导致 `recreate()` 仍读到旧 `miuix` 的切换 Bug（改为同步 `commit()`）。
+
+* 🎨 **图标体系升级（Flagship Evolution）**
+  * 应用内 32 个图标（27 个基础 + 5 个底部导航选中态）全部改为 [TDesign Icons](https://tdesign.tencent.com/icons)（`tdesign-icons-svg@0.4.8`，MIT）的 24px SVG 转换矢量；MIT 许可、完整映射见 `NOTICE.md`。
+  * 底部导航 5 项使用成对状态：未选中为 outline/描边版本，选中为同语义 filled/填充版本，保留主题 tint 与无障碍标签；Miuix / Material 两套风格共用同一套图标资源。
 
 <details>
 <summary><b>📦 查看 Hook 模块（当前注册 36 个，完整列表以功能中心/FeatureRegistry 为准）</b></summary>
@@ -145,12 +149,16 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 | ㉚ | `FullTroopJoinTimeHook` | 显示完整群成员入群时间（精确到日） | 开 |
 | ㉛ | `SortAtListHook` | @ 列表群主 / 管理员优先排序 | 开 |
 | ㉜ | `TroopTitleUnlockHook` | 强制显示群成员等级 / 群头衔标识（灰度/过滤器/`extDBInfo` 全放行 + 空 `MemberLevelInfo` 补头衔 + 强制 Block 绑定） | 开 |
+| ㉝ | `LinkJumpHook` | 链接按域名规则交给已配置第三方 APP / 系统浏览器 | 开 |
+| ㉞ | `DisableBigEmojiHook` | 关闭普通发送中的大号 Emoji（Prototype 1，用户已真机验收） | 关 |
+| ㉟ | `NoSeqHintHook` | 对 `sendStatus==3` 消息显示“这条消息可能未成功发送”本地提示（真实场景由用户自行验证） | 关 |
+| ㊱ | `ExactUnreadCountHook` | 对已核实 `QUIBadge/widget.b.a` 路径显示完整未读整数（代理 Android 17 真机通过） | 关 |
 
 </details>
 
 <div align="center">
   <img src="docs/assets/screenshot-settings.png" width="330" alt="BT7274 设置面板"/>
-  <p>Material 3 Expressive 风格设置面板 —— 真机截图（TIM 4.1.0.4050）</p>
+  <p>BT7274 设置面板真机截图（历史 Material 风格；当前支持 Miuix / Material 双风格，图标已升级为 TDesign Icons）</p>
 </div>
 
 ## 📥 下载
