@@ -84,10 +84,10 @@
 
 ## 5. 图标
 
-- 统一 **Material Symbols Rounded / Outlined**（24dp，可在 20/22dp 使用），由矢量 drawable 引入，不依赖图标字体。
+- 统一 **TDesign Icons**（<https://tdesign.tencent.com/icons>，24dp，可在 18/20/22dp 使用），由矢量 drawable 引入，不依赖图标字体；MIT 来源与映射见根目录 `NOTICE.md`。
 - 页面/分类图标仅出现在：底部导航（5 个）、功能分类标题、详情页机制块、空状态/诊断结果、风险提示。
 - 设置行与功能行**默认无图标**；行尾是系统 Switch 或 chevron（>），单开关模块可在行尾直接切换，多开关模块必须进详情。
-- 状态图标：`check_circle` 正常 / `schedule` 待重启 / `help` 待检查 / `error` 异常；不发明无法识别的自绘符号。
+- 状态图标（TDesign 命名/项目 drawable）：`check-circle` / `ic_check_circle` 正常，`time` / `ic_schedule` 待重启，`info-circle` / `ic_info` 待检查，`error-circle` / `ic_error` 异常；不发明无法识别的自绘符号。
 
 ## 6. 动效
 

@@ -54,7 +54,38 @@ BT7274（Better TIM）自 v1.4 起以 **AGPL-3.0-only** 发布（见 `LICENSE`�
 
 ### 图标
 
-`app/src/main/res/drawable/ic_*.xml` 由 [google/material-design-icons](https://github.com/google/material-design-icons)（Apache License 2.0）的 24px SVG 转换而来：refresh、arrow_upward、info、check_circle、verified_user、link、chat、tune、groups、science、bug_report、palette、auto_awesome。
+`app/src/main/res/drawable/ic_*.xml` 已改用 [TDesign Icons](https://tdesign.tencent.com/icons) 的 24px SVG 转换而成（npm 包 `tdesign-icons-svg@0.4.8`，MIT License，Copyright (c) 2021-present TDesign）。
+
+- 来源仓库：<https://github.com/Tencent/tdesign-icons>
+- 图标库页面：<https://tdesign.tencent.com/icons>
+- 转换方式：保留 TDesign 的 `currentColor` 描边/填充路径，转换为 Android VectorDrawable（24dp / 24×24 viewport；描边宽度 2、square linecap 按源 SVG 保留），项目内通过 `ImageView` 的 tint 着色。
+- 当前映射（BT7274 drawable → TDesign 图标）：`ic_home`→`home`、`ic_apps`→`app`、`ic_link`→`link`、`ic_bug`→`bug`、`ic_settings`→`setting`、`ic_arrow_back`→`arrow-left`、`ic_arrow_up`→`arrow-up`、`ic_auto_awesome`→`star-1`、`ic_chat`→`chat`、`ic_check_circle`→`check-circle`、`ic_chevron_right`→`chevron-right`、`ic_close`→`close`、`ic_error`→`error-circle`、`ic_expand_less`→`chevron-up`、`ic_expand_more`→`chevron-down`、`ic_groups`→`usergroup`、`ic_info`→`info-circle`、`ic_palette`→`palette`、`ic_refresh`→`refresh`、`ic_restore`→`history`、`ic_schedule`→`time`、`ic_science`→`tools`、`ic_search`→`search`、`ic_send`→`send`、`ic_shield`→`user-safety`、`ic_tune`→`adjustment`、`ic_warning`→`error-triangle`。
+
+TDesign Icons MIT License 原文：
+
+```text
+MIT License
+
+Copyright (c) 2021-present TDesign
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 
 ### QAuxiliary 中评估过但未纳入的实现（供后续参考）
