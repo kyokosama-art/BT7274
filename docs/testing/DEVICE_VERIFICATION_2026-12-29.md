@@ -1,0 +1,96 @@
+# Android 17 真机验证记录（2026-12-29）
+
+> 代码基线：`a49284a317e558ee062e35f8d060b1ba1120ace3`（`fix: sync config provider before hook install on Android 17`）。
+> 本轮只记录真实设备证据；未修改版本号，不把未触发的路径写成已验证。
+
+## 1. 环境
+
+- 设备：Xiaomi `25102RKBEC`，Android 17 / API 37，`arm64-v8a`，构建 `CP2A.260605.016`。
+- Root：KernelSU（`su` 可用）；LSPosed `v2.2.3 (7982)`，Zygisk 方式加载。
+- LSPosed 中 BT7274 模块已启用，作用域仅 `com.tencent.tim`。
+- TIM：`4.1.0` / `4050`；`apksigner` 核验单签名证书 SHA-256
+  `aa06629a932c0554aac4eb180cbc1c6c68dfa33cf8475936cf3a2beab11a5f36`（官方 TIM 签名）。
+- BT7274：`5.2.0` / `38`，安装包与此前发布测试证书一致；
+  证书 SHA-256 `9ac4b32d1b4d3dc93d822767d5ed9c5aee9bfc61e1aab49fc92f608043899498`。
+- 测试 APK：`work/round3/flagship_release_signed_devicefix.apk`
+  - 大小 1,416,576 字节
+  - SHA-256 `CF16C0E4FB4CE108A6954AF19495FAD273C00136416A0F6067C72B5CB2E6A295`
+  - `apksigner verify`：v1=false、v2=true、v3=true 单签名者。
+
+## 2. 真机抓到的问题（已修复）
+
+在未包含 `a49284a` 的安装包上：
+
+- App 面板显示 `TIM 4.1.0/4050 + 官方签名已核验`、`Android 17 (API 37)`、36 个 Hook / 44 个配置项、已启用 39/44。
+- 但 TIM 进程实际读到的 `applied` 快照为默认值：开启 **38/44**，
+  `disableBigEmoji=false`、`noSeqHint=false`、`exactUnreadCount=false`，只有默认开启项为 true。
+- LSPosed 日志显示 `XSharedPreferences` 读到的是旧偏好路径；App 在 Android 17 / LSPosed 新管理器下实际写入
+  `/data/misc/apexdata/189cb7c6-d771-42fd-9792-27700faf10c1/prefs/com.bt7274/bt7274.xml`。
+- 因此用户界面已保存的开关没有作用到 TIM Hook 安装，包括已验收 Prototype 1 的启用值在该环境下也会回落为默认 false。
+
+修复内容（提交 `a49284a`）：
+
+1. `ConfigProvider` 在原有 `link/resolve/report` 外新增只读 `config` 方法，只返回 `FeatureRegistry` 已知的 44 个布尔开关；
+   仍走原有 `ProviderAccessPolicy`：仅自身 UID 或 TIM（UID + 包归属 + 官方签名）可调用，`bool` 仍移除，认证/载荷/限频逻辑不变。
+2. `Config.syncConfigFromProvider(ctx)` 要求完整、类型正确、带版本标记的快照后一次性应用；任何异常/缺项保留原值。
+3. `HookEntry` 将模块安装延后到 `Application` 的 `attachBaseContext`（hook `ContextWrapper.attachBaseContext` 后），
+   先用真实 TIM Context 同步 Provider 配置，再按真实开关安装 Hook。
+4. 不依赖 early `ActivityThread` 反射上下文（system context 的 calling package 是 `android`，会被 Android 17 拒绝）。
+
+修复后真机结果：
+
+- LSPosed 日志：`providerConfig=true` 出现在 `com.tencent.tim`、`:MSF`、`:video` 进程。
+- `applied` 快照：开启 **41/44**，`disableBigEmoji=true`、`noSeqHint=true`、`exactUnreadCount=true`、`hideTabUnread=true`。
+- 事件：三个模块均为 `INSTALLED`；其中 `exact_unread_count` 出现 `runtime:hit` → `ACTIVE`（首次真实命中）。
+- 日志确认安装：`bigemoji` 发送门控、`noseq` `AIOBubbleMsgItemVB.Y1 after`、`unreadcount` `QUIBadge.updateNum after + widget.b.a before`。
+
+## 3. 功能验证
+
+### 3.1 精确未读数量（D-02）
+
+- 结果：**真机 PASS（已验证的 QUIBadge/widget.b.a 路径）**。
+- `exact_unread_count` 上报 `ACTIVE`（首次真实命中），不是仅安装成功。
+- TIM 消息首页的会话徽标在 UI 树中出现独立节点 `contentDescription`：
+  `1356`、`327`、`387`、`561`、`835`、`334`、`182`、`219`、`224` 等完整整数，不再显示 `99+`。
+- `hideTabUnread=true` 时底栏未读角标仍不显示，说明隐藏底栏优先；精确未读仅作用于实际到达 `QUIBadge.updateNum` 的徽标。
+- 尚未验证：超长数字（如 5 位以上）宽度/裁切、滚动高频掉帧、私聊/小程序/隐藏会话等其它路径、长时性能。
+
+### 3.2 NoSeq 发送状态提示（D-01）
+
+- 结果：**仅安装验证；实际提示 UI 仍为 U0**。
+- 启用 `noSeqHint=true` 后，日志确认 `AIOBubbleMsgItemVB.Y1 after` Hook 安装成功，`no_seq_hint` 为 `INSTALLED`。
+- 真机上打开一个群聊并向上滚动 8 屏历史消息，UI 树未发现文案“这条消息可能未成功发送”的节点；
+  诊断事件也未出现 `no_seq_hint` 的 `ACTIVE` 命中。
+- 该 Hook 只在真实消息 `sendStatus == 3` 时显示提示；本轮没有构造出/遇到 status=3 消息。
+  因此不能宣称已通过真机视觉、布局、复用、滚动或深度效果验证；不通过发真实群消息的方式制造副作用。
+
+### 3.3 Prototype 1（关闭大号 Emoji）
+
+- 保持用户已真机验收的结论，不重新标记待验证；本轮修复后配置快照中 `disableBigEmoji=true`，
+  日志确认 `bigemoji` 发送门控 Hook 已安装。未重复开发该功能。
+
+### 3.4 Updater / 其它路径
+
+- 本轮未执行真实 GitHub Release 更新、下载摘要、固定证书、未知来源安装器及 Android 8–16 矩阵验证。
+- 未进行持续 CPU/内存/启动耗时和长时稳定性测量。
+
+## 4. 已知限制与后续
+
+1. Android 17 + LSPosed 新管理器偏好重定向下，TIM 不能读取 App 的 `XSharedPreferences` 旧路径；
+   必须由 Provider 配置快照兜底。若 BT7274 安装/更新后从未启动过，系统可能把 Provider 所在包视为 stopped，
+   TIM 首次重启会出现 `Unknown authority com.bt7274.config`，此时回落旧路径/默认值；
+   用户打开一次 BT7274（正常改开关流程必然打开）后重启 TIM 即可同步。后续可评估在不牺牲安全前提下改善该时序。
+2. `no_seq_hint` 需要用真实的 `sendStatus==3` 消息验证；当前只有安装与静态目标证据，不能计为真机验证通过。
+3. 仅覆盖 Android 17 / API 37 一台设备；Android 8–16、不同厂商 ROM、不同 LSPosed 版本仍未验证。
+4. 精确未读只验证了实际到达 `QUIBadge.widget.b.a` 的会话徽标路径；其它路径未覆盖。
+
+## 5. 证据文件
+
+以下文件保存在工作区 `work/round3/device_evidence/`（不提交二进制/截图到 Git）：
+
+- `bt_home_1.xml`：修复前 App 首页（Android 17、官方签名核验、36/44）。
+- `bt7274_diag_providerfix.xml`：修复前 TIM 实际加载默认快照（38/44、新增三开关 false）。
+- `lsp_modules_after_bootstrap3.log`：修复后 `providerConfig=true` 与 Hook 安装日志。
+- `bt7274_diag_bootstrap_success.xml`：修复后 `applied` 41/44，`no_seq_hint`/`exact_unread_count`/`disable_big_emoji` 安装事件与 `exact_unread_count` ACTIVE 事件。
+- `tim_home_after_bootstrap.xml`：TIM 首页 UI 树，含精确未读 contentDescription 节点。
+- `tim_chat2.xml`、`tim_chat_scroll_1..8.xml`：NoSeq 检查（未发现提示节点）。

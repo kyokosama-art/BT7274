@@ -1,11 +1,12 @@
 # BT7274 配置系统、依赖与预设设计（阶段 C）
 
-> **文档状态：设计稿（现状核对 + 阶段 C 建议）。** 当前工作树已有并行落地的纯逻辑种子 `config/ConfigCompatibility.kt` 与 `compat/TimCompatibility.kt`（见 §1.6）；其中 TIM 环境引擎已用于首页 TIM 目标卡与诊断页 `runDiagnosis()`，`ConfigCompatibility` 已用于诊断页的显式依赖检查、预设 `applyPreset` 和备份导入 `planBackup/applyBackup` 的依赖归一化（命中父依赖缺失的子项会被关闭且预览提示）；但 `BackupManager.parse` 本身、配置迁移完整管线与 Hook 安装链路尚未接入。除明确标注“现状”及 §1.6 的内容外，本文的统一 `ConfigCatalog`/类型校验器、完整预设管线、六预设、用户自定义、迁移与回滚、批量变更记录均为**建议，尚未实现**；本次只新增本文件，不修改源码、现有文档、测试或构建文件。
+> **文档状态：设计稿（现状核对 + 阶段 C 建议）。** 当前工作树已有并行落地的纯逻辑种子 `config/ConfigCompatibility.kt` 与 `compat/TimCompatibility.kt`（见 §1.6）；其中 TIM 环境引擎已用于首页 TIM 目标卡与诊断页 `runDiagnosis()`，`ConfigCompatibility` 已用于诊断页的显式依赖检查、预设 `applyPreset` 和备份导入 `planBackup/applyBackup` 的依赖归一化（命中父依赖缺失的子项会被关闭且预览提示）；Hook 安装链路已在 `Application.attachBaseContext` 后接入经认证的 Provider 布尔快照同步（修复 Android 17 / LSPosed 新管理器偏好重定向），但 `BackupManager.parse` 本身与配置迁移完整管线尚未接入。除明确标注“现状”及 §1.6 的内容外，本文的统一 `ConfigCatalog`/类型校验器、完整预设管线、六预设、用户自定义、迁移与回滚、批量变更记录均为**建议，尚未实现**；本次只新增本文件，不修改源码、现有文档、测试或构建文件。
 >
 > - 仓库：`work/ui2_stage2/bt7274-ui20`
 > - 分支：`round3/engineering-excellence`（HEAD `4198625`；行号按撰写时当前工作树核对）
 > - 源码路径约定：下文 `Config.kt` 等源码文件均位于 `app/src/main/java/com/bt7274/`；文档文件位于仓库根目录下 `docs/`。
 > - 计数口径：文档基线为 **34 个 Hook 模块 / 42 个布尔开关 / 3 个链接字符串**；后续并行新增 `no_seq_hint`/`noSeqHint` 与 `exact_unread_count`/`exactUnreadCount` 后当前为 **36 个模块 / 44 个布尔开关**（原有 42 key 未改名/删除）。`docs/ROUND3_STAGE1_AUDIT.md` 的 33/41 是更早快照，不当作现状；正文表格按 34/42 基线说明，新增项按此注记理解。
+> - Android 17 真机补充（2026-12-29）：LSPosed 新管理器将 App 偏好重定向到 apexdata，TIM 内 `XSharedPreferences` 读到默认值（38/44）；修复 `a49284a` 由 `ConfigProvider` 新增受同一认证策略保护的只读 `config` 方法返回 44 个布尔开关，`HookEntry` 先同步再安装。真机 `providerConfig=true`、快照 41/44、`exact_unread_count` ACTIVE；详见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
 
 ---
 

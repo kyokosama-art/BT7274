@@ -17,9 +17,9 @@
 | A8 | 兼容性判定 | `TimCompatibilityTest`（5 项） | 官方环境 SUPPORTED；未知版本 UNSUPPORTED；未知签名 PARTIAL | 本地通过 |
 | A9 | 配置依赖/冲突 | `ConfigCompatibilityTest`（7 项） | 必需依赖 BLOCKED、潜在冲突仅提示、enforceDependencies 归一化 | 本地通过；预设/诊断已接依赖归一化，导入/BackupManager 未接 |
 | A10 | Prototype 1 | `DisableBigEmojiPolicyTest`（9 项） | 原值门控、上下文隔离、嵌套/线程/异常清理通过 | 本地通过；用户已验收真机行为 |
-| A11 | NoSeq 提示策略 | `NoSeqHintPolicyTest`（3 项） | 仅 sendStatus==3 展示、关闭与其它状态不展示 | 本地通过；Hook 真机布局未验证 |
+| A11 | NoSeq 提示策略 | `NoSeqHintPolicyTest`（3 项） | 仅 sendStatus==3 展示、关闭与其它状态不展示 | 本地通过；Android 17 真机仅 INSTALLED，未遇到 status=3，布局/复用未验证 |
 | A12 | 注册表契约 | `FeatureRegistrySanityTest`（6 项） | 36/44 计数、id/key 唯一、分类/引用/依赖/默认值/standalone 契约 | 本地通过 |
-| A13 | 精确未读策略 | `ExactUnreadCountPolicyTest`（4 项） | >99 精确文本、关闭保持、≤99 不变、上限提升 | 本地通过；Hook 真机高频/布局未验证 |
+| A13 | 精确未读策略 | `ExactUnreadCountPolicyTest`（4 项） | >99 精确文本、关闭保持、≤99 不变、上限提升 | 本地通过；Android 17 真机 ACTIVE，首页徽标 1356/561/835 等完整整数，底栏隐藏优先通过；高频/裁切/其它路径未验证 |
 
 ## 2. 配置与迁移回归（真机/集成）
 
@@ -32,6 +32,7 @@
 7. TIM 升级/降级：`TimCompatibilityEngine` 对未知版不宣称支持；逐个 Hook 失效隔离。
 8. 模块更新/卸载：重启 TIM 后无残留 Hook 崩溃；Updater 签名/摘要校验拒绝错误包。
 9. 预设/冲突（设计后续）：应用预设必须先显示依赖/冲突；POTENTIAL 不强制禁用；CONFLICT/BLOCKED 需明确证据。
+10. Android 17 / LSPosed 新管理器偏好重定向：打开 BT7274 后重启 TIM，`providerConfig=true` 且 `applied` 快照为 41/44；确认 `disableBigEmoji`/`noSeqHint`/`exactUnreadCount` 均被 TIM 读取。若安装/更新后从未启动 BT7274，Provider 可能为 stopped，此时应回落旧路径/默认值并在启动 App 后恢复。
 
 ## 3. Updater 回归（真机与夹具）
 
@@ -65,4 +66,4 @@
 
 ## 6. 执行记录
 
-每次执行的命令、结果、日志位置记录在 `docs/testing/STABILITY_TEST_REPORT.md` 或阶段报告中。真机缺失时只写“未验证”，不得用静态/JVM 结果代替。
+每次执行的命令、结果、日志位置记录在 `docs/testing/STABILITY_TEST_REPORT.md`、`docs/testing/DEVICE_VERIFICATION_2026-12-29.md` 或阶段报告中。真机缺失时只写“未验证”，不得用静态/JVM 结果代替。

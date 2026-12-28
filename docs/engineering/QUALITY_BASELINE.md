@@ -1,6 +1,6 @@
 # BT7274 工程质量基线（Flagship Evolution）
 
-> 记录时间：2026-12-28（Asia/Shanghai）；基线分支：`round3/engineering-excellence`，HEAD `41986259288e0fc63fc11bd661c5daa43c412a3b` 加当前工作区。
+> 记录时间：2026-12-28（初始基线，HEAD `419862592` 加工作区），2026-12-29 更新（代码修复 `a49284a` 与 GitHub Hosted Runner / Android 17 真机验证，见 §4）；分支 `round3/engineering-excellence`。
 > 本文件只记录实际执行结果；未执行或外部条件阻塞的项目明确标注“未验证/未完成”。
 
 ## 1. 当前测试
@@ -67,17 +67,25 @@
   - 最新工作流升级运行 [52338712076](https://github.com/kyokosama-art/BT7274/actions/runs/52338712076)，head `2443b5d5630a7d001a657ca9363f57a2572a7bea`，结论 **success**；19 个 job 步骤完成，页面无 Node.js 20 弃用告警；
   - JVM 测试、测试数量/结果校验、unsigned Release 构建、APK 检查、Lint 全部通过，artifact 已上传；
   - 首次运行曾因 `android-actions/setup-android@v3`（Node20 强制 Node24）失败，改用 `@v4` 后重跑通过；
-  - 已将 GitHub Actions 依赖升级为 Node24 兼容主版本：`actions/checkout@v7`、`actions/setup-java@v6`、`gradle/actions/setup-gradle@v5`（保留 MIT 的 v5，不引入 v6 商业缓存组件）、`actions/upload-artifact@v7`、`android-actions/setup-android@v4`；
-  - 该成功仅覆盖只读 unsigned CI，不包含正式签名、Release 发布或真机测试。
+   - 已将 GitHub Actions 依赖升级为 Node24 兼容主版本：`actions/checkout@v7`、`actions/setup-java@v6`、`gradle/actions/setup-gradle@v5`（保留 MIT 的 v5，不引入 v6 商业缓存组件）、`actions/upload-artifact@v7`、`android-actions/setup-android@v4`；
+   - 该成功仅覆盖只读 unsigned CI，不包含正式签名、Release 发布或真机测试。
+
+### Android 17 真机验证（2026-12-29）
+
+- 设备：Xiaomi `25102RKBEC`，Android 17 / API 37，KernelSU + LSPosed `v2.2.3 (7982)`；目标 TIM 4.1.0/4050 官方签名 `aa06629a...`；见 [`DEVICE_VERIFICATION_2026-12-29.md`](../testing/DEVICE_VERIFICATION_2026-12-29.md)。
+- 发现并修复 Android 17 / LSPosed 新管理器偏好重定向：TIM 内的 `XSharedPreferences` 读到旧路径，实际按默认 38/44 安装，用户开启的 `disableBigEmoji`/`noSeqHint`/`exactUnreadCount` 均未生效。
+- 修复提交 `a49284a`：ConfigProvider 新增受同一认证策略保护的只读 `config` 方法；`HookEntry` 在 `Application.attachBaseContext` 后先同步完整布尔快照再安装 Hook。真机日志确认 main/MSF/video `providerConfig=true`，快照 41/44，三个开关均为 true。
+- 真机结果：`disable_big_emoji`/`no_seq_hint`/`exact_unread_count` INSTALLED；`exact_unread_count` 上报 ACTIVE，TIM 首页会话徽标显示 `1356`、`561`、`835` 等完整整数，`hideTabUnread=true` 时底栏仍隐藏；`no_seq_hint` 未遇到 status=3，只有安装证据。
+- 测试/构建复核：97 JVM tests 全过；lintRelease 0 errors / 179 warnings；Release unsigned 构建成功。
 
 ## 5. 已知技术债务
 
 1. `MainActivity.kt` 仍为约 5,100 行单体；本阶段只做小范围 UI 文案/更新流程改动，不做整体重写。
-2. 36 个 Hook 仅 `DisableBigEmojiHook`/`NoSeqHintHook`/`ExactUnreadCountHook` 接入了 `markResolved`/命中上报；其余 Hook 尚未逐一接入。遥测状态白名单已严格扩展 ACTIVE/DEGRADED/UNSUPPORTED，面板对仅有 INSTALLED 的模块仍显示“已安装（未确认命中）”。
+2. 36 个 Hook 仅 `DisableBigEmojiHook`/`NoSeqHintHook`/`ExactUnreadCountHook` 接入了 `markResolved`/命中上报；其中真机上 `exact_unread_count` 已 ACTIVE，`no_seq_hint` 仅 INSTALLED；其余 Hook 尚未逐一接入。遥测状态白名单已严格扩展 ACTIVE/DEGRADED/UNSUPPORTED，面板对仅有 INSTALLED 的模块仍显示“已安装（未确认命中）”。
 3. Updater 旧 Release 若没有 SHA-256 digest/校验和附件会被安全策略拒绝自动更新；发布流程必须提供 `SHA256SUMS`/`<apk>.sha256` 或 GitHub asset digest。
 4. Lint 179 warnings 未清零；本阶段仅消除 error 并锁定基线。
 5. `makeWorldReadable()` / 反射路径兼容性仍需按审计建议在 Android 8–17 矩阵验证后另行收敛；本轮未删除。
-6. 无真机动态自动化测试与性能测试；新增兼容、Updater、Runtime 模块目前以静态/纯 JVM 证据为主。
+6. 已在 Android 17 做部分真机验证（见上）；仍无自动化 UI/性能测试，Android 8–16、Updater 真机与多 ROM 仍未验证。Android 17 上若 BT7274 安装/更新后从未启动，Provider 会处于 stopped，TIM 首次重启得到 `Unknown authority` 并回落旧路径/默认值；打开一次 App 后恢复同步。
 7. `docs/DEVELOPMENT.md`、`docs/PUBLISHING.md` 等旧文档仍有历史版本/架构漂移；新工程文档与本文件为准，后续按阶段整理。
 
 ## 6. 当前兼容性范围
@@ -85,11 +93,11 @@
 - 最低 Android API 26（Android 8.0），compileSdk 35，targetSdk 34。
 - 官方目标环境：TIM 4.1.0.4050 + 官方签名证书（`aa06629a...`）+ Android 8.0+ + LSPosed。
 - 仅 TIM 4.1.0/4050 经过本项目验证；其它版本在兼容引擎中为 `UNSUPPORTED`，相同版本但签名未核验为 `PARTIAL`，不得宣称支持。
-- Android 8–16 全版本、不同厂商 ROM、非 LSPosed 注入环境未验证。
+- 已有一台 Android 17 / API 37 真机部分验证；Android 8–16 全版本、不同厂商 ROM、非 LSPosed 注入环境未验证。
 
 ## 7. 尚未验证事项
 
 - Updater 在真实 GitHub Release 上的摘要获取、重定向、签名比对、系统安装器/未知应用权限流程。
 - Android 8–16 的签名读取分支（API 26–27 GET_SIGNATURES vs 28+ GET_SIGNING_CERTIFICATES）。
 - Hook Runtime 其余 Hook 的命中证据/解析/UNSUPPORTED 接入；多进程历史事件聚合 UX 与测试。
-- 新增 TIM 功能的真机行为（阶段 D 研究见 R2；未实现/未验证的功能不计入完成）。
+- NoSeq 的真实 `sendStatus==3` 提示布局/复用/滚动（当前仅安装）；精确未读的高频/裁切/其它路径；Updater 与 Android 8–16 真机行为。

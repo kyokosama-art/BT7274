@@ -61,7 +61,7 @@ runHook(moduleId, tag, proc) {
 
 ### 3.2 跨进程展示与协议边界
 
-- `TelemetryPayloadValidator` 的 `ALLOWED_HOOK_STATUSES` 仍保持 Round 2 已验收的 `INSTALLED/MISS/ERROR/SKIPPED`；`ConfigProvider` 身份认证、字段白名单、限频和 payload 校验均未改动。
+- `TelemetryPayloadValidator` 的 `ALLOWED_HOOK_STATUSES` 已严格扩展为 `INSTALLED/ACTIVE/DEGRADED/UNSUPPORTED/MISS/ERROR/SKIPPED`；`ConfigProvider` 身份认证、字段白名单、限频和 payload 校验逻辑未改动（另新增经同一认证策略保护的只读 `config` 方法，用于 Android 17 配置同步）。
 - App 面板与 TIM 进程是不同进程：`HookRuntimeRegistry` 仍是 TIM 进程内存态。现已在不放松原有身份认证/字段白名单/限频的前提下，把只读 `hook` 事件的状态白名单扩展为 `INSTALLED/ACTIVE/DEGRADED/UNSUPPORTED/MISS/ERROR/SKIPPED`；`Telemetry.noteHookHit()` 在首次从 INSTALLED 进入 ACTIVE 时每进程上报一次，`reportUnsupported()` 可显式上报 UNSUPPORTED。当前 `DisableBigEmojiHook`（发送上下文内原 true→false 覆盖）、`NoSeqHintHook`（状态 3 提示视图成功复用/添加）与 `ExactUnreadCountHook`（>99 精确文本覆盖）会调用 `noteHookHit`，形成跨进程 ACTIVE 证据链；其余 Hook 仍需逐个接入，不能把安装成功当成运行成功。
 - 当前面板侧已做的可信度修正：`MainActivity.moduleHealth()` 不再把仅有 `INSTALLED` 的模块显示为“正常”，而显示 **“已安装（未确认命中）”**，并说明“INSTALLED 仅证明安装流程完成，尚无实际命中证据”。
 
@@ -80,11 +80,12 @@ runHook(moduleId, tag, proc) {
 当前限制（诚实记录）：
 
 1. 现有 36 个 Hook 仅 `DisableBigEmojiHook`/`NoSeqHintHook`/`ExactUnreadCountHook` 接入了 `markResolved` 及命中上报；其余模块的命中统计仍需逐个接入。
-2. 面板已支持显示 ACTIVE/DEGRADED/UNSUPPORTED，并按最新事件时间判当前态；当前只有 DisableBigEmoji 会上报 ACTIVE，其余模块只有 INSTALLED，因此仍显示“已安装（未确认命中）”。多进程历史事件与跨进程运行时聚合 UX 仍需完善。
+2. 面板已支持显示 ACTIVE/DEGRADED/UNSUPPORTED，并按最新事件时间判当前态；Android 17 真机中 `exact_unread_count` 已上报 ACTIVE，`disable_big_emoji`/`no_seq_hint` 为 INSTALLED（NoSeq 未遇到 status=3）；其余模块只有 INSTALLED，因此仍显示“已安装（未确认命中）”。多进程历史事件与跨进程运行时聚合 UX 仍需完善。
 3. 异步 `L.safe` 回调仍缺少当前模块上下文；`Telemetry.reportMiss()` 无上下文时不会凭空归属到某个模块。后续 Hook 应在异步回调中显式传入 moduleId（需要扩展 API，不得伪造归属）。
 
 ## 4. 与该平台其他系统的关系
 
+- Android 17 / LSPosed 新管理器偏好重定向：`HookEntry` 在 `Application.attachBaseContext` 后先用真实 TIM Context 调用已认证的 `content://com.bt7274.config` `config` 方法同步完整布尔快照，再按真实开关安装 Hook；`XSharedPreferences` 保留为旧路径回退。该修复经 Android 17 真机验证（`providerConfig=true`，41/44），见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
 - **FeatureRegistry**：提供模块 ID、开关、依赖、风险、作用域与机制说明；Runtime 不重复注册功能，只维护运行态。
 - **Config**：配置决定是否尝试安装；Runtime 的 `DISABLED` 是配置关闭的显式映射，`UNSUPPORTED` 是环境不支持的映射，不能混淆。
 - **Telemetry**：通过现有 `runHook`/`reportMiss` 承接安装/异常事件；Runtime 是进程内权威轻量态，Telemetry 是受控跨进程上报通道。

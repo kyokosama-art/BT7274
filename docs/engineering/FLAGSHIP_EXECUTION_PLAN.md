@@ -52,18 +52,18 @@
 - [x] 配置系统架构文档（`docs/architecture/CONFIGURATION_SYSTEM.md`，由并行文档任务产出/核对）。
 - [x] 纯逻辑配置/冲突策略与测试（`ConfigCompatibility.kt` + 7 项测试；未改现有 key/默认值）；已接入诊断页依赖检查、预设 `applyPreset` 与备份导入 `planBackup/applyBackup` 的依赖归一化；`BackupManager.parse` 迁移/字段级完整校验未改。
 - [ ] 预设/迁移/导入导出检查与 UI 集成评估。
-- [ ] 现有 `BackupManager` 白名单和 ConfigProvider 安全边界回归。
+- [x] 现有 `BackupManager` 白名单与 Round 2 ConfigProvider 安全边界回归（49 项 security 测试通过；新增 `config` 方法使用同一认证策略并更新 `ProviderAccessPolicyTest`）。
 
 ### 阶段 D：TIM 深度逆向研究与功能扩展
 - [x] `docs/research/TIM_FEATURE_RESEARCH_R2.md`（并行研究任务产出/核对；D-01 NoSeq 89.70、D-02 精确未读 76.90 为首批候选）。
-- [x] D-01 NoSeq 与 D-02 精确未读均已实现默认关闭原型（`NoSeqHintHook` + 3 项策略测试；`ExactUnreadCountHook` + 4 项策略测试，仅已核实 QUIBadge/widget.b.a 路径）；真机布局/高频/隐藏优先级仍 U0 未验证。
-- [ ] 新功能必须：逆向证据、调用链/线程/副作用、冲突检查、JVM 测试、Release 构建、真机验证记录（缺真机则明确未验证）。
+- [x] D-01 NoSeq 与 D-02 精确未读均已实现默认关闭原型（`NoSeqHintHook` + 3 项策略测试；`ExactUnreadCountHook` + 4 项策略测试，仅已核实 QUIBadge/widget.b.a 路径）；Android 17 真机精确未读 ACTIVE + 首页完整徽标 + 底栏隐藏优先，NoSeq 仅 INSTALLED（未触发 status=3）。
+- [ ] 新功能必须：逆向证据、调用链/线程/副作用、冲突检查、JVM 测试、Release 构建、真机验证记录（精确未读已补齐 Android 17 指定路径；NoSeq 实际提示 UI、高频/裁切、其它候选仍未完成）。
 
 ### 阶段 E：TIM 多版本兼容引擎
 - [x] 纯 Kotlin `TimCompatibilityEngine` + 5 项 JVM 测试；官方 TIM 4.1.0/4050 + 官方签名才 SUPPORTED；未知版本 UNSUPPORTED；签名未验证 PARTIAL。
 - [x] Android 侧 `TimEnvironmentDetector`（读取包信息/签名，失败 fail-closed）。
 - [x] 兼容文档 `docs/architecture/TIM_COMPATIBILITY_ENGINE.md`（并行文档任务产出/核对）。
-- [x] 首页目标卡已接入 TimEnvironmentDetector/TimCompatibilityEngine；诊断 UI/遥测/逐 Hook 版本门禁仍为后续增量。
+- [x] 首页目标卡与诊断页已接入 TimEnvironmentDetector/TimCompatibilityEngine；Android 17 真机显示官方 TIM“目标已验证”；逐 Hook 版本门禁仍为后续增量。
 
 ### 阶段 F：UI 2.0 完整体验
 - [x] 运行状态文案修正（INSTALLED→“已安装（未确认命中）”）。
@@ -71,7 +71,7 @@
 - [x] 首页目标卡与诊断页接入兼容引擎（取代 versionName/versionCode OR 匹配；诊断页新增配置依赖检查）；个性化其余增量与真机回归仍为后续事项；未整体重写 MainActivity。
 
 ### 阶段 G：Updater 与安全发布体系
-- [x] 新增纯 Kotlin `UpdaterSecurity` + 7 项 JVM 测试。
+- [x] 新增纯 Kotlin `UpdaterSecurity` + 8 项 JVM 测试。
 - [x] `GitHubUpdater` 强制 HTTPS/域名白名单/逐跳重定向校验/大小限制；要求 SHA-256（asset digest 或 `SHA256SUMS`/`SHA256SUMS.txt`/`checksums.txt`/`<apk>.sha256` 附件），下载后校验；安装前校验包名/versionName/versionCode/固定发布证书指纹一致性；缺失摘要拒绝更新。
 - [x] `MainActivity` 更新流程接入摘要校验，缺失摘要时拒绝下载/安装。
 - [x] `docs/engineering/RELEASE_PIPELINE.md`（并行文档任务产出/核对，顶部已加实际实现状态更新）。
@@ -82,12 +82,12 @@
 - [x] `docs/testing/COMPATIBILITY_MATRIX.md`
 - [x] `docs/testing/REGRESSION_TEST_PLAN.md`
 - [x] `docs/testing/STABILITY_TEST_REPORT.md`
-- [ ] 实际执行可执行的 JVM 测试、Lint、Release 构建；真机/Android 8–16/多 LSPosed 环境未测则明确标注。
+- [x] 实际执行 JVM 测试（97）、Lint（0 errors / 179 warnings）、Release 构建；Android 17 真机部分验证已记录，Android 8–16/多 LSPosed 环境仍未测。
 
 ### 阶段 I：旗舰版整合与最终验收
-- [ ] `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`
-- [ ] 复核 Round 2 安全机制、Prototype 1、CI/Lint/测试/构建/签名/哈希、文档一致性。
-- [ ] 报告剩余外部阻塞：真机/Android 矩阵未验证、其余 TIM 功能/协议扩展/正式发布需用户决策等。
+- [x] `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`（含 Android 17 真机验证与残余未验证项）。
+- [x] 复核 Round 2 安全机制、Prototype 1、CI/Lint/测试/构建/签名/哈希、文档一致性。
+- [x] 报告剩余外部阻塞：Android 8–16/多 ROM 矩阵、NoSeq 实际 status=3 UI、Updater 真机安装器、性能测试、其余 TIM 功能与正式发布需用户决策。
 
 ## 4. 风险评估
 
@@ -99,5 +99,5 @@
 | 新增测试导致 CI EXPECTED_JVM_TESTS 不同步 | 中/中 | 最终以 JUnit XML 总数为准更新，并本地运行 CI 的计数脚本核对 |
 | 修改 MainActivity 大文件引入回归 | 中/高 | 仅做小范围文案/流程改动；不整体重构；每次编译与测试 |
 | Lint 179 warnings 掩盖新错误 | 中/中 | 记录基线分类；CI 仍以 `lintRelease` 退出码为准；后续按阶段减少关键类别 |
-| Hosted Runner / origin 推送 | 已缓解 | SSH origin 已配置，分支已推送，只读 CI run 52336815658 通过；正式发布仍需独立签名 job |
-| 真机不可用/设备断开 | 高/高 | 明确静态/JVM 与真机边界；Prototype 1 仅按用户确认记录为已验收；不伪造动态结果 |
+| Hosted Runner / origin 推送 | 已缓解 | SSH origin 已配置，分支已推送，只读 CI run 52336815658 / 52338712076 通过；正式发布仍需独立签名 job，最新代码提交需观察 Actions |
+| 真机验证范围不足 | 中/中 | Android 17 已部分验证（Provider 配置同步、精确未读、兼容识别、底栏隐藏优先）；NoSeq 实际提示、Updater、Android 8–16、性能仍未验证；不伪造动态结果 |
