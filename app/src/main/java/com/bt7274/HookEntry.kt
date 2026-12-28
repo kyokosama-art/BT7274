@@ -15,6 +15,7 @@ import com.bt7274.hooks.ChatInputHintHook
 import com.bt7274.hooks.DisableCrashReportHook
 import com.bt7274.hooks.DisableBigEmojiHook
 import com.bt7274.hooks.DisableLeftSwipeVibrateHook
+import com.bt7274.hooks.ExactUnreadCountHook
 import com.bt7274.hooks.FeatureUnlockHook
 import com.bt7274.hooks.GalleryBgHook
 import com.bt7274.hooks.HideFrameTabUnreadHook
@@ -25,6 +26,7 @@ import com.bt7274.hooks.IdentityHook
 import com.bt7274.hooks.LinkJumpHook
 import com.bt7274.hooks.MiniAppHook
 import com.bt7274.hooks.NoAppletHook
+import com.bt7274.hooks.NoSeqHintHook
 import com.bt7274.hooks.OffRelationshipHook
 import com.bt7274.hooks.QZoneAdHook
 import com.bt7274.hooks.QZoneVipTipHook
@@ -119,9 +121,15 @@ class HookEntry : IXposedHookLoadPackage {
             if (Config.chatInputHint) Telemetry.runHook("input_hint", "mod:inputhint", proc) { ChatInputHintHook.install(cl) }
             if (Config.hideTabUnread) Telemetry.runHook("hide_tab_unread", "mod:tabunread", proc) { HideFrameTabUnreadHook.install(cl) }
             if (Config.flashPicAsImage) Telemetry.runHook("flash_pic", "mod:flashpic", proc) { FlashPicHook.install(cl) }
-            // 不限定进程：不得假定目标类只在主进程加载；类缺失时 Telemetry.runHook 会记录 ERROR。
+            // 与其余 AIO 发送模块同处 isMain 块：仅在 TIM 主进程安装；类/方法缺失由 Telemetry.runHook 记录 ERROR。
             if (Config.disableBigEmoji) {
                 Telemetry.runHook("disable_big_emoji", "mod:bigemoji", proc) { DisableBigEmojiHook.install(cl) }
+            }
+            if (Config.noSeqHint) {
+                Telemetry.runHook("no_seq_hint", "mod:noseq", proc) { NoSeqHintHook.install(cl) }
+            }
+            if (Config.exactUnreadCount) {
+                Telemetry.runHook("exact_unread_count", "mod:unreadcount", proc) { ExactUnreadCountHook.install(cl) }
             }
             if (Config.miniAppToLink || Config.miniAppBrowser) Telemetry.runHook("miniapp", "mod:miniapp", proc) { MiniAppHook.install(cl) }
             if (Config.noApplet) Telemetry.runHook("no_applet", "mod:noapplet", proc) { NoAppletHook.install() }

@@ -52,6 +52,8 @@ object Config {
     @Volatile var hideTabUnread = true           // 隐藏底栏未读消息数（HideFrameTabUnreadMsgCount）
     @Volatile var flashPicAsImage = true         // 以图片方式打开闪照（FlashPicHook）
     @Volatile var disableBigEmoji = false        // 关闭大号 Emoji（DisableBigEmojiHook，默认关闭）
+    @Volatile var noSeqHint = false              // NoSeq 发送状态提示（NoSeqHintHook，默认关闭）
+    @Volatile var exactUnreadCount = false       // 精确未读数量（ExactUnreadCountHook，默认关闭）
 
     // ---- ⑧ 小程序增强（v2.0）----
     @Volatile var miniAppToLink = true           // 接收侧：小程序卡片转文本链接（游戏小程序除外）
@@ -81,7 +83,7 @@ object Config {
     @Volatile var linkOpenRules = ""              // 额外规则，每行一个：domain=package
 
 
-    /** Stage 6：TIM 进程启动加载后的 42 项布尔开关快照，供面板判断“待重启生效”。 */
+    /** Stage 6：TIM 进程启动加载后的 44 项布尔开关快照，供面板判断“待重启生效”。 */
     fun snapshot(): Map<String, Boolean> = linkedMapOf(
         "identity" to identity,
         "featureUnlock" to featureUnlock,
@@ -111,6 +113,8 @@ object Config {
         "hideTabUnread" to hideTabUnread,
         "flashPicAsImage" to flashPicAsImage,
         "disableBigEmoji" to disableBigEmoji,
+        "noSeqHint" to noSeqHint,
+        "exactUnreadCount" to exactUnreadCount,
         "miniAppToLink" to miniAppToLink,
         "miniAppBrowser" to miniAppBrowser,
         "noApplet" to noApplet,
@@ -162,6 +166,8 @@ object Config {
             hideTabUnread = p.getBoolean("hideTabUnread", hideTabUnread)
             flashPicAsImage = p.getBoolean("flashPicAsImage", flashPicAsImage)
             disableBigEmoji = p.getBoolean("disableBigEmoji", disableBigEmoji)
+            noSeqHint = p.getBoolean("noSeqHint", noSeqHint)
+            exactUnreadCount = p.getBoolean("exactUnreadCount", exactUnreadCount)
             miniAppToLink = p.getBoolean("miniAppToLink", miniAppToLink)
             miniAppBrowser = p.getBoolean("miniAppBrowser", miniAppBrowser)
             noApplet = p.getBoolean("noApplet", noApplet)
