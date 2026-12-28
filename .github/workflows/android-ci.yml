@@ -135,7 +135,7 @@ jobs:
 
           AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
           "$AAPT2" dump badging "$APK" | tee ci-logs/apk-badging.txt
-          grep -Fq "package: name='com.bt7274' versionCode='38' versionName='5.2.0'" ci-logs/apk-badging.txt
+          grep -Fq "package: name='com.bt7274' versionCode='39' versionName='5.3.0'" ci-logs/apk-badging.txt
 
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           set +e

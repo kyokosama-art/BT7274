@@ -1,4 +1,4 @@
-﻿# BT7274 UI 2.0 设计规格 — Flagship Evolution 阶段 F
+# BT7274 UI 2.0 设计规格 — Flagship Evolution 阶段 F
 
 > **文档性质**：阶段 F 设计规格（现状审计 + 目标设计 + 渐进式落地建议），**不是实现完成报告**。文中未标“已实现”的内容均为规划。
 >
@@ -29,7 +29,7 @@
 | `app/src/main/java/com/bt7274/compat/TimCompatibility.kt`、`compat/TimEnvironmentDetector.kt`、`runtime/HookRuntime.kt` | 纯 Kotlin 的兼容引擎（+ Android 侧环境探测器）与 Hook 生命周期模型（均有单测）。**并行改动已把兼容引擎/探测器接入首页 TIM 目标卡**；HookRuntime 已接入 `Telemetry`，面板已把仅 INSTALLED 标为“已安装（未确认命中）”（详见 §0.2） |
 | `docs/engineering/FLAGSHIP_EXECUTION_PLAN.md`、`docs/architecture/HOOK_RUNTIME.md` | Flagship Evolution 的分阶段实施计划与阶段 B 的运行态设计/边界说明 |
 | `docs/ui2/*.md`、`docs/UI_DESIGN_SYSTEM.md`、`docs/OPTIMIZATION_*.md` | 历史设计方向与 v5.2.0 优化记录；其中模块/开关计数与部分取值已过期（见 §0.3） |
-| `app/build.gradle.kts`、`app/src/main/AndroidManifest.xml` | `versionCode 38` / `versionName 5.2.0`；compileSdk 35 / targetSdk 34 / minSdk 26；`INTERNET`、`REQUEST_INSTALL_PACKAGES`、`QUERY_ALL_PACKAGES` 权限 |
+| `app/build.gradle.kts`、`app/src/main/AndroidManifest.xml` | `versionCode 39` / `versionName 5.3.0`；compileSdk 35 / targetSdk 34 / minSdk 26；`INTERNET`、`REQUEST_INSTALL_PACKAGES`、`QUERY_ALL_PACKAGES` 权限 |
 
 ### 0.2 运行证据模型（现状）
 

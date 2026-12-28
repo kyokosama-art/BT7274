@@ -1,29 +1,30 @@
 # BT7274 Flagship Evolution — 整合验收报告
 
-> 基线：`round3/engineering-excellence`，代码修复提交 `a49284a317e558ee062e35f8d060b1ba1120ace3` + 本验收文档更新。
-> 版本保持 `5.2.0` / `versionCode 38`；已推送分支到 `origin/round3/engineering-excellence`，未合并 `main`、未创建正式 Release、未做正式签名发布。
+> 基线：`round3/engineering-excellence`，包含 Android 17 配置修复 `a49284a`、TDesign 图标、D-07 原型与 README/真机记录等提交，最终版本以 `v5.3.0` tag 为准。
+> 发布版本 `5.3.0` / `versionCode 39`；已推送分支到 `origin/round3/engineering-excellence`，正式 Release 见 GitHub Releases（未合并 `main`）。
 > 本报告严格区分“已实现/已本地验证/已真机验证”与“设计/待实现/未验证”；真机细节见 [`DEVICE_VERIFICATION_2026-12-29.md`](testing/DEVICE_VERIFICATION_2026-12-29.md)。
 
 ## 1. 最终版本与产物
 
 - 分支：`round3/engineering-excellence`
-- 应用：`com.bt7274`，5.2.0 / 38，minSdk 26，compileSdk 35，targetSdk 34。
+- 应用：`com.bt7274`，5.3.0 / 39，minSdk 26，compileSdk 35，targetSdk 34。
 - Release unsigned APK：`app/build/outputs/apk/release/app-release-unsigned.apk`
-- 大小：1,404,317 字节（含 TDesign Icons 状态图标与 D-07 默认关闭原型）
-- SHA-256：`FA7132C0BFFC1810A3E781E07010CB0EACBA075E47CDD5E845D88B996D02D13E`
-  - aapt：`package='com.bt7274' versionCode='38' versionName='5.2.0'`，minSdk 26，targetSdk 34
+- 大小：1,404,537 字节（5.3.0 正式版候选，含 TDesign Icons 与 D-07 默认关闭原型）
+- SHA-256：`46695C1BB2837D49EE2979B5780D48689928A7AE2221E747B8CAEDAB8E0584C2`
+  - aapt：`package='com.bt7274' versionCode='39' versionName='5.3.0'`，minSdk 26，targetSdk 34
   - `apksigner verify`：按预期失败（`DOES NOT VERIFY`，无 MANIFEST.MF），确认是 unsigned 验证包
-- 同签名测试 APK（当前 D-07 + TDesign Icons 构建）：`work/round3/flagship_release_signed_systememoji.apk`（仓库外测试产物）
+- 正式发布 APK（同签名，GitHub Release `v5.3.0` 资产）：`work/round3/release_v5.3.0/BT7274-v5.3.0.apk`（本地准备/已上传）
 - 大小：1,420,952 字节
-- SHA-256：`675F03A4588CE9D59D91D4587F6042D12CC8658D352C0D37527E60B82B172B3B`
+- SHA-256：`0BF4C409476B35AD140AD28A83E6699B8457F55ECCA1CF7CA2DA590A99216CE8`
   - 单签名者 `CN=kyokosama, OU=BT7274, O=kyokosama, C=CN`，证书 SHA-256 `9ac4b32d1b4d3dc93d822767d5ed9c5aee9bfc61e1aab49fc92f608043899498`
   - `apksigner verify`：Verifies；v1=false，v2=true，v3=true，单签名者
+- 发布附件 `SHA256SUMS.txt`：`0bf4c409476b35ad140ad28a83e6699b8457f55ecca1cf7ca2da590a99216ce8  BT7274-v5.3.0.apk`
 
-> Android 17 真机功能验证使用的是图标替换前的 `work/round3/flagship_release_signed_devicefix.apk`（SHA-256 `CF16C0E4...`，记录见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`）；`flagship_release_signed_tdesign.apk` 保留为 TDesign 图标阶段产物；更早的 `work/round3/flagship_release_signed.apk`（SHA-256 `B4CC...`）仅保留为历史产物。
+> Android 17 真机功能验证使用的是图标替换前的 `work/round3/flagship_release_signed_devicefix.apk`（SHA-256 `CF16C0E4...`，记录见 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`）；`flagship_release_signed_tdesign.apk` / `flagship_release_signed_systememoji.apk` 保留为分阶段产物；正式资产为 `v5.3.0` 的 `BT7274-v5.3.0.apk`。
 
 ## 2. 保护边界核对
 
-- Round 2 `security.*` 49 项 JVM 测试全部通过；ConfigProvider 的身份/UID/官方 TIM 签名认证、Payload Validator、限频、三态报告协议保持原逻辑，`bool` 仍被移除。Android 17 真机发现新管理器偏好重定向导致 TIM 读不到用户开关，因此新增经同一认证策略保护的只读 `config` 方法（返回 44 个已知布尔开关），并更新 `ProviderAccessPolicyTest` 覆盖四方法白名单；未向未知调用方开放。
+- Round 2 `security.*` 49 项 JVM 测试全部通过；ConfigProvider 的身份/UID/官方 TIM 签名认证、Payload Validator、限频、三态报告协议保持原逻辑，`bool` 仍被移除。Android 17 真机发现新管理器偏好重定向导致 TIM 读不到用户开关，因此新增经同一认证策略保护的只读 `config` 方法（返回 45 个已知布尔开关），并更新 `ProviderAccessPolicyTest` 覆盖四方法白名单；未向未知调用方开放。
 - `QUERY_ALL_PACKAGES` 保留，仅加范围最小、带理由注释的 Lint 抑制。
 - 未删除/弱化 `makeWorldReadable()` 与 XSharedPreferences 回退逻辑；新增 Provider 完整快照校验并仅在完整时应用。
 - 未修改 Gradle 依赖、Android SDK/minSdk/targetSdk、包名、Xposed 技术路线、Manifest Provider/权限安全边界。

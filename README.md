@@ -14,7 +14,7 @@
   <img alt="Android" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white&style=flat-square">
   <img alt="LSPosed" src="https://img.shields.io/badge/LSPosed-API%2093-1F6E66?style=flat-square">
   <img alt="TIM" src="https://img.shields.io/badge/TIM-4.1.0.4050-2A8C82?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/version-v5.2.0-17635B?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-v5.3.0-17635B?style=flat-square">
   <img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-orange?style=flat-square">
 </div>
 
@@ -28,7 +28,7 @@
 
 BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与新版手机 QQ 共享同一套 NT 底座，却因为独立的 AppID、QUA 版本串和本地灰度开关被人为阉割。BT7274 保持 TIM 原生清爽的办公 UI，只在进程内做**点状放行**：不改安装包、不破签名、不动登录票据，也不开启开屏广告、短视频、小世界或花哨装扮。
 
-> **当前版本 5.2.0（UI 2.0 优化版）**：按《BT7274 UI 2.0 优化任务书 v5.1.2》完成 Phase A–G 精修：首页/顶栏/目标卡压缩，配置与运行状态分行；底部导航减重、图标 22dp、选中胶囊统一；功能分类计数口径明确、风险文字胶囊、详情真实运行状态（修复固定「待检查」假文案）与 key/当前值/默认值；规则中心自定义规则停用/启用（`#` 注释兼容原格式）、优先级、删除确认；诊断事件搜索、SKIPPED 语义、清空确认、复制聚合报告；设置 Monet 开启时禁用色板并明确提示；补齐 `app/libs` Xposed stub 使 Gradle `assembleRelease` 可构建。Hook/Config key/默认值/RuleEngine/备份/遥测协议保持兼容。详见 `docs/OPTIMIZATION_AUDIT.md` 与 `docs/OPTIMIZATION_PHASE_B…G.md`。
+> **当前版本 5.3.0（Flagship Evolution 正式版）**：在 5.2.0 UI 2.0 基础上完成 Flagship Evolution：Android 17 配置 Provider 同步修复、TDesign Icons（未选中描边/选中填充）、Hook Runtime、TIM 兼容引擎、安全 Updater、精确未读真机通过、NoSeq 用户自行验证、强制系统 Emoji 默认关闭原型及 99 项 JVM 测试基线；Hook/Config key/RuleEngine/备份/遥测协议保持兼容。详见 `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md` 与 `docs/testing/DEVICE_VERIFICATION_2026-12-29.md`。
 >
 > **Flagship Evolution 工程阶段**：已加入 Hook Runtime 生命周期/ACTIVE 证据链、配置依赖归一化、TIM 兼容引擎、安全 Updater（SHA-256 + 固定发布证书）、首页/诊断兼容状态、NoSeq / 精确未读 / 强制系统 Emoji（D-07）默认关闭原型及阶段文档。2026-12-29 Android 17 真机修复了 LSPosed 新管理器偏好重定向导致的 Provider 配置同步问题（`a49284a`）；精确未读在已核实 `QUIBadge/widget.b.a` 路径上报 ACTIVE，NoSeq 真实 `sendStatus==3` 场景由用户自行验证（代理不再复测）。应用内图标已改用 TDesign Icons：未选中 outline/描边，选中 filled/填充。当前仍为候选状态，未正式发布；状态与未验证项见 `docs/FLAGSHIP_RELEASE_ACCEPTANCE.md`、`docs/testing/DEVICE_VERIFICATION_2026-12-29.md` 与 `docs/engineering/QUALITY_BASELINE.md`。
 
@@ -171,7 +171,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 >
 > 第一次使用？请看下面的[使用方法](#-使用方法)；遇到问题先看 [FAQ](#-faq)。
 
-当前源码版本 **v5.2.0**（`versionCode 38`）；APK 请从 Releases 页面获取与版本/校验和匹配的签名包。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
+当前源码版本 **v5.3.0**（`versionCode 39`）；APK 请从 Releases 页面获取与版本/校验和匹配的签名包。需要已 root 并安装 **LSPosed** 的 Android 8.0+ 设备。v2.9 起使用 `kyokosama` 专属签名（CN=kyokosama）；如手机里装的是此前的 debug 签名版本，首次需先卸载旧版再安装，之后可覆盖升级并自动更新。
 
 ## 🚀 使用方法
 
@@ -182,7 +182,7 @@ BT7274 · Better TIM，是一个基于 **LSPosed / Xposed** 的模块。TIM 与�
 
 步骤：
 
-1. 安装与当前源码版本匹配的 `BT7274-v5.2.0` 签名 APK（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
+1. 安装与当前源码版本匹配的 `BT7274-v5.3.0` 签名 APK（如装过旧的 `com.timunlock` 或 debug 签名版本，先卸载它）。
 2. 打开 LSPosed 管理器 → 模块 → 启用 **BT7274**；作用域**只勾选** `com.tencent.tim`。
 3. 强制停止 TIM 后重新打开（身份配置与大部分 Hook 只在 TIM 启动时装配）。
 4. 打开设置面板有两种方式：

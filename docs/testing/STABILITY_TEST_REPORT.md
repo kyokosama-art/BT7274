@@ -7,9 +7,9 @@
 
 | 检查 | 命令 | 结果 | 日志 |
 |---|---|---|---|
-| JVM 单元测试 | `./gradlew :app:testReleaseUnitTest :app:assembleRelease --rerun-tasks` | BUILD SUCCESSFUL；99 tests / 0 failures / 0 errors / 0 skipped | `work/round3/systememoji_test_build.log` 与测试 XML（15 个文件） |
-| Android Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL；0 errors / 184 warnings | `work/round3/systememoji_lint.log` |
-| Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL；生成 unsigned APK，SHA-256 `FA7132C0...` | `work/round3/systememoji_test_build.log` |
+| JVM 单元测试 | `./gradlew :app:testReleaseUnitTest :app:assembleRelease --rerun-tasks` | BUILD SUCCESSFUL；99 tests / 0 failures / 0 errors / 0 skipped | `work/round3/release_530_test_build.log` 与测试 XML（15 个文件） |
+| Android Lint | `./gradlew :app:lintRelease` | BUILD SUCCESSFUL；0 errors / 184 warnings | `work/round3/release_530_lint.log` |
+| Release 构建 | `./gradlew :app:assembleRelease` | BUILD SUCCESSFUL；生成 unsigned APK，SHA-256 `46695C1B...` | `work/round3/release_530_test_build.log` |
 
 本轮新增/修改测试覆盖：
 

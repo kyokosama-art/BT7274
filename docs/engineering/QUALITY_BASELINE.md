@@ -37,7 +37,7 @@
 
 - 执行：`./gradlew :app:assembleRelease`
 - 结果：**BUILD SUCCESSFUL**；`app/build/outputs/apk/release/app-release-unsigned.apk` 生成。
-- 版本：`versionCode=38`，`versionName=5.2.0`；本轮未擅自升级版本。
+- 版本：`versionCode=39`，`versionName=5.3.0`（Flagship Evolution 正式版）；最终测试/构建日志为 `work/round3/release_530_test_build.log`，Lint 为 `work/round3/release_530_lint.log`。
 - 签名策略：CI 产物为 unsigned 验证包；本地测试签名包不进入 Git/不发布。
 
 ## 3. Lint 与静态检查

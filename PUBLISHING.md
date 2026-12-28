@@ -1,6 +1,6 @@
 # 发布到 GitHub — 步骤清单
 
-> **历史发布说明（Flagship Evolution）**：本文包含早期 v1.9/debug keystore 示例与旧 versionCode，已不适用于当前安全发布流程；当前签名/摘要/证书校验与受保护发布建议见 `docs/engineering/RELEASE_PIPELINE.md`。不得将密钥、keystore 或 debug 签名当正式发布；当前源码版本仍为 5.2.0 / 38，未授权推送/发布。
+> **历史发布说明（Flagship Evolution）**：本文包含早期 v1.9/debug keystore 示例与旧 versionCode，已不适用于当前安全发布流程；当前签名/摘要/证书校验与受保护发布建议见 `docs/engineering/RELEASE_PIPELINE.md`。不得将密钥、keystore 或 debug 签名当正式发布；当前版本为 5.3.0 / versionCode 39（`v5.3.0` 正式 Release）。
 
 > 目标：把 `BT7274/` 这一个目录作为仓库根推上 GitHub，源码开源，APK 放到 Releases。
 > 当前构建机的状态：`git` / `gh` 均未安装，且 shell 访问 github.com 失败（TLS 凭证错误），所以以下命令需要你在本机（或装好 git 的环境）执行。
