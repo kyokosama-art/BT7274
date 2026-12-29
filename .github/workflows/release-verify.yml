@@ -1,0 +1,93 @@
+name: BT7274 Release Asset Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify (for example v5.3.0)"
+        required: true
+        default: "v5.3.0"
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      EXPECTED_CERT_SHA256: "9ac4b32d1b4d3dc93d822767d5ed9c5aee9bfc61e1aab49fc92f608043899498"
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android build-tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'y\ny\ny\ny\ny\ny\ny\ny\ny\ny\n' | sdkmanager --licenses >/dev/null
+          sdkmanager "build-tools;35.0.0" >/dev/null
+
+      - name: Download release metadata and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${TAG:-}"
+          mkdir -p release
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" > release/release.json
+          gh release download "$TAG" --pattern 'BT7274-*.apk' --pattern 'SHA256SUMS.txt' --dir release --clobber
+          test -s release/SHA256SUMS.txt
+          ls -lh release
+
+      - name: Verify SHA256SUMS and GitHub asset digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS.txt
+          APK_NAME="$(awk 'NR==1 {print $2}' SHA256SUMS.txt)"
+          test -n "$APK_NAME"
+          test -s "$APK_NAME"
+          LOCAL_SHA="$(sha256sum "$APK_NAME" | awk '{print $1}')"
+          ASSET_SHA="$(jq -r --arg n "$APK_NAME" '.assets[] | select(.name == $n) | .digest // empty' release.json | sed 's/^sha256://')"
+          test -n "$ASSET_SHA"
+          test "$LOCAL_SHA" = "$ASSET_SHA"
+          echo "SHA256_OK $APK_NAME $LOCAL_SHA"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
+      - name: Verify APK signature and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="release/$APK_NAME"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" > release/signature-verify.txt
+          grep -Fq "Number of signers: 1" release/signature-verify.txt
+          grep -Fq "Signer #1 certificate SHA-256 digest: ${EXPECTED_CERT_SHA256}" release/signature-verify.txt
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" release/signature-verify.txt
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" release/signature-verify.txt
+          "$BT/aapt2" dump badging "$APK" > release/badging.txt
+          grep -Fq "package: name='com.bt7274'" release/badging.txt
+          EXPECTED_VERSION="${TAG#v}"
+          grep -Fq "versionName='${EXPECTED_VERSION}'" release/badging.txt
+          echo "SIGNATURE_AND_VERSION_OK $APK"
+
+      - name: Upload verification report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bt7274-release-verification-${{ github.run_id }}
+          path: release/
+          if-no-files-found: warn
+          retention-days: 14
