@@ -51,6 +51,10 @@ object Config {
     @Volatile var chatInputHint = true           // 输入框提示文字（ChatInputHint）
     @Volatile var hideTabUnread = true           // 隐藏底栏未读消息数（HideFrameTabUnreadMsgCount）
     @Volatile var flashPicAsImage = true         // 以图片方式打开闪照（FlashPicHook）
+    @Volatile var disableBigEmoji = false        // 关闭大号 Emoji（DisableBigEmojiHook，默认关闭）
+    @Volatile var noSeqHint = false              // NoSeq 发送状态提示（NoSeqHintHook，默认关闭）
+    @Volatile var exactUnreadCount = false       // 精确未读数量（ExactUnreadCountHook，默认关闭）
+    @Volatile var systemEmoji = false            // 强制系统 Emoji（SystemEmojiHook，默认关闭）
 
     // ---- ⑧ 小程序增强（v2.0）----
     @Volatile var miniAppToLink = true           // 接收侧：小程序卡片转文本链接（游戏小程序除外）
@@ -80,7 +84,7 @@ object Config {
     @Volatile var linkOpenRules = ""              // 额外规则，每行一个：domain=package
 
 
-    /** Stage 6：TIM 进程启动加载后的 41 项布尔开关快照，供面板判断“待重启生效”。 */
+    /** Stage 6：TIM 进程启动加载后的 44 项布尔开关快照，供面板判断“待重启生效”。 */
     fun snapshot(): Map<String, Boolean> = linkedMapOf(
         "identity" to identity,
         "featureUnlock" to featureUnlock,
@@ -109,6 +113,10 @@ object Config {
         "chatInputHint" to chatInputHint,
         "hideTabUnread" to hideTabUnread,
         "flashPicAsImage" to flashPicAsImage,
+        "disableBigEmoji" to disableBigEmoji,
+        "noSeqHint" to noSeqHint,
+        "exactUnreadCount" to exactUnreadCount,
+        "systemEmoji" to systemEmoji,
         "miniAppToLink" to miniAppToLink,
         "miniAppBrowser" to miniAppBrowser,
         "noApplet" to noApplet,
@@ -159,6 +167,10 @@ object Config {
             chatInputHint = p.getBoolean("chatInputHint", chatInputHint)
             hideTabUnread = p.getBoolean("hideTabUnread", hideTabUnread)
             flashPicAsImage = p.getBoolean("flashPicAsImage", flashPicAsImage)
+            disableBigEmoji = p.getBoolean("disableBigEmoji", disableBigEmoji)
+            noSeqHint = p.getBoolean("noSeqHint", noSeqHint)
+            exactUnreadCount = p.getBoolean("exactUnreadCount", exactUnreadCount)
+            systemEmoji = p.getBoolean("systemEmoji", systemEmoji)
             miniAppToLink = p.getBoolean("miniAppToLink", miniAppToLink)
             miniAppBrowser = p.getBoolean("miniAppBrowser", miniAppBrowser)
             noApplet = p.getBoolean("noApplet", noApplet)
@@ -198,6 +210,88 @@ object Config {
             linkOpenRules = b.getString("linkOpenRules", "") ?: ""
         } catch (t: Throwable) {
             L.dbg("Config.syncLinkConfig failed: $t")
+        }
+    }
+
+    /**
+     * 从已认证的 ConfigProvider 读取完整布尔开关快照。
+     *
+     * Android 17 + LSPosed 新管理器会把模块 App 的 SharedPreferences 重定向到
+     * apexdata，TIM 进程里的 XSharedPreferences 仍读旧路径，只能拿到代码默认值。
+     * 该 fallback 在 Hook 安装前调用；只有完整、类型正确且带版本标记的快照才一次性应用，
+     * 任何异常/缺项都保留原值并返回 false。
+     */
+    fun syncConfigFromProvider(ctx: Context?): Boolean {
+        if (ctx == null) return false
+        return try {
+            val uri = android.net.Uri.parse("content://com.bt7274.config")
+            val b = ctx.contentResolver.call(uri, "config", null, null) ?: return false
+            if (!b.getBoolean("_config_snapshot_v1", false)) return false
+            val keys = snapshot().keys
+            val values = LinkedHashMap<String, Boolean>(keys.size)
+            for (key in keys) {
+                if (!b.containsKey(key)) return false
+                val value = b.get(key)
+                if (value !is Boolean) return false
+                values[key] = value
+            }
+            applyToggles(values)
+            true
+        } catch (t: Throwable) {
+            L.dbg("Config.syncConfigFromProvider failed: $t")
+            false
+        }
+    }
+
+    private fun applyToggles(values: Map<String, Boolean>) {
+        for ((key, value) in values) {
+            when (key) {
+                "identity" -> identity = value
+                "featureUnlock" -> featureUnlock = value
+                "cardFallback" -> cardFallback = value
+                "antiRecall" -> antiRecall = value
+                "arkClickBypass" -> arkClickBypass = value
+                "fixWebViewUa" -> fixWebViewUa = value
+                "spoofQua" -> spoofQua = value
+                "spoofAppId" -> spoofAppId = value
+                "spoofOnlyOutsideAuth" -> spoofOnlyOutsideAuth = value
+                "unlockMiniApp" -> unlockMiniApp = value
+                "keepRecallContent" -> keepRecallContent = value
+                "recallTipRewrite" -> recallTipRewrite = value
+                "blockLegacyRevoke" -> blockLegacyRevoke = value
+                "debugLog" -> debugLog = value
+                "timMineEntry" -> timMineEntry = value
+                "profileSelectable" -> profileSelectable = value
+                "suppressUpdateDialog" -> suppressUpdateDialog = value
+                "unlockLeftSlip" -> unlockLeftSlip = value
+                "hideQZoneAd" -> hideQZoneAd = value
+                "autoSendOriginalPhoto" -> autoSendOriginalPhoto = value
+                "hideQZoneVipTip" -> hideQZoneVipTip = value
+                "channelProxyBlock" -> channelProxyBlock = value
+                "accurateGagTime" -> accurateGagTime = value
+                "galleryTransparentBg" -> galleryTransparentBg = value
+                "chatInputHint" -> chatInputHint = value
+                "hideTabUnread" -> hideTabUnread = value
+                "flashPicAsImage" -> flashPicAsImage = value
+                "disableBigEmoji" -> disableBigEmoji = value
+                "noSeqHint" -> noSeqHint = value
+                "exactUnreadCount" -> exactUnreadCount = value
+                "systemEmoji" -> systemEmoji = value
+                "miniAppToLink" -> miniAppToLink = value
+                "miniAppBrowser" -> miniAppBrowser = value
+                "noApplet" -> noApplet = value
+                "removeSelectedMediaLimit" -> removeSelectedMediaLimit = value
+                "removeShareLimit" -> removeShareLimit = value
+                "disableCrashReport" -> disableCrashReport = value
+                "removeQbossAd" -> removeQbossAd = value
+                "disableLeftSwipeVibrate" -> disableLeftSwipeVibrate = value
+                "hideQZoneBanner" -> hideQZoneBanner = value
+                "removeDotOne" -> removeDotOne = value
+                "offRelationship" -> offRelationship = value
+                "fullTroopJoinTime" -> fullTroopJoinTime = value
+                "sortAtList" -> sortAtList = value
+                "unlockTroopTitles" -> unlockTroopTitles = value
+            }
         }
     }
 

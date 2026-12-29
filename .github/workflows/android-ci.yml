@@ -1,0 +1,177 @@
+name: BT7274 Android CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - round3/engineering-excellence
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bt7274-android-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android-ci:
+    name: JVM tests, unsigned Release build and Android Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPECTED_JVM_TESTS: "99"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Reject tracked signing secrets and APK artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -Ei '(\.jks$|\.keystore$|keystore\.properties$|(^|/)local\.properties$|\.apk$)'; then
+            echo "ERROR: signing secrets or APK artifacts must not be tracked in Git"
+            exit 1
+          fi
+          echo "No tracked signing secrets or APK artifacts"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'y\ny\ny\ny\ny\ny\ny\ny\ny\ny\n' | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Verify Xposed API stub from the checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/libs/xposed-api-stub-1.5.jar
+          javap -classpath app/libs/xposed-api-stub-1.5.jar de.robv.android.xposed.XposedBridge > /dev/null
+          echo "Xposed stub OK: app/libs/xposed-api-stub-1.5.jar (from repository checkout)"
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Run JVM unit tests with forced rerun
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          ./gradlew testReleaseUnitTest --rerun-tasks 2>&1 | tee ci-logs/jvm-tests.log
+
+      - name: Verify JVM test count and results
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          expected = int(os.environ["EXPECTED_JVM_TESTS"])
+          files = sorted(glob.glob("app/build/test-results/testReleaseUnitTest/TEST-*.xml"))
+          if not files:
+              print("ERROR: no JVM JUnit XML files found")
+              sys.exit(1)
+
+          total = failures = errors = skipped = 0
+          for path in files:
+              root = ET.parse(path).getroot()
+              tests = int(root.attrib.get("tests", "0"))
+              file_failures = int(root.attrib.get("failures", "0"))
+              file_errors = int(root.attrib.get("errors", "0"))
+              file_skipped = int(root.attrib.get("skipped", "0"))
+              total += tests
+              failures += file_failures
+              errors += file_errors
+              skipped += file_skipped
+              print(f"{root.attrib.get('name', path)}: tests={tests}, failures={file_failures}, errors={file_errors}, skipped={file_skipped}")
+
+          print(f"TOTAL: tests={total}, failures={failures}, errors={errors}, skipped={skipped}, expected={expected}")
+          if total != expected:
+              print(f"ERROR: expected {expected} JVM tests, got {total}; update the expectation only after explicit review")
+              sys.exit(1)
+          if failures or errors or skipped:
+              print("ERROR: JVM tests did not all pass")
+              sys.exit(1)
+          print("JVM_TEST_RESULTS_OK")
+          PY
+
+      - name: Build Release (unsigned verification artifact)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          ./gradlew assembleRelease 2>&1 | tee ci-logs/assemble-release.log
+
+      - name: Verify unsigned Release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$APK"
+          SIZE=$(stat -c%s "$APK")
+          echo "APK: $APK size=$SIZE bytes" | tee ci-logs/apk-check.log
+          if [ "$SIZE" -lt 102400 ] || [ "$SIZE" -gt 52428800 ]; then
+            echo "ERROR: APK size outside expected verification range (100 KiB..50 MiB)" | tee -a ci-logs/apk-check.log
+            exit 1
+          fi
+
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          "$AAPT2" dump badging "$APK" | tee ci-logs/apk-badging.txt
+          grep -Fq "package: name='com.bt7274' versionCode='39' versionName='5.3.0'" ci-logs/apk-badging.txt
+
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          set +e
+          "$APKSIGNER" verify --verbose --print-certs "$APK" > ci-logs/apk-signature-check.txt 2>&1
+          SIGN_RC=$?
+          set -e
+          cat ci-logs/apk-signature-check.txt | tee -a ci-logs/apk-check.log
+          if [ "$SIGN_RC" -eq 0 ]; then
+            echo "ERROR: expected unsigned APK, but apksigner verify succeeded" | tee -a ci-logs/apk-check.log
+            exit 1
+          fi
+          if ! grep -q "DOES NOT VERIFY" ci-logs/apk-signature-check.txt; then
+            echo "ERROR: apksigner failed unexpectedly (not the expected unsigned result)" | tee -a ci-logs/apk-check.log
+            exit 1
+          fi
+          echo "UNSIGNED_OK: apksigner exit=$SIGN_RC and DOES NOT VERIFY, as expected for the CI unsigned APK" | tee -a ci-logs/apk-check.log
+
+      - name: Run Android Lint (release)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          ./gradlew lintRelease 2>&1 | tee ci-logs/lint-release.log
+
+      - name: Upload CI artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bt7274-stage2-ci-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ci-logs/
+            app/build/test-results/testReleaseUnitTest/
+            app/build/reports/tests/testReleaseUnitTest/
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.xml
+            app/build/reports/lint-results-release.txt
+            app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: warn
+          retention-days: 14

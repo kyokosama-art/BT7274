@@ -47,6 +47,7 @@ BT7274（Better TIM）自 v1.4 起以 **AGPL-3.0-only** 发布（见 `LICENSE`�
 | `app/src/main/java/com/bt7274/hooks/SortAtListHook.kt`（v2.2） | `top/suzhelan/hook/item/SortAtList.kt` | 移植 `SubmitListEvent.getItemList()` after 按 rank 稳定排序（OWNER=1、ADMIN=2、isRobot=3、MEMBER=4、其它=5、异常=99），全部用原名/原字段反射实现。 |
 
 | `app/src/main/java/com/bt7274/hooks/TroopTitleUnlockHook.kt`（v2.3） | 无（BT7274 自行逆向 QQ 9.5.0.44475 × TIM 4.1.0.4050，未复制 QAuxiliary 代码） | 差异：QQ `TroopMemberLevelUtilsApiImpl.isNewRealLevelGrayTroop(String)Z` 恒 true，TIM 同方法及 `TroopMemberLevelServiceImpl.isNewRealLevelGrayTroop` 查询 `getConfig().i(troopUin)` 灰名单；`SwitchFilter.a` 用该判定过滤成员等级块。本 Hook after 将 TIM 服务层/工具层 `isNewRealLevelGrayTroop` 及配置类 `TroopMemberLevelConfig.i(String)Z` 的结果置 true，恢复 QQ 行为。v2.4 追加：直接 after 强制 \TroopMemberLevelServiceImpl.isAllowDisplayInAIO(AppRuntime,TroopInfo,AIOMsgItem)Z\ → true（绕过 Anonymous/SpecialAccount/Robot/SwitchFilter 全部过滤器），并加只读诊断日志（getMemberLevelInfo / AIOMsgItem.X0 / AIOTroopMemberLevelBlock.z）。v2.5 追加：before 强制 TroopMemberLevelUtilsApiImpl.getTroopMemberRankItem(9 参) 的 TroopInfo.extDBInfo.cNewGroupRankUserFlag / cGroupRankUserFlag = 1，解除普通成员因两个开关为 false 提前 return 空 g0.a 的问题（群主/管理员因 300/301 特判不受影响，所以之前只显示群主/管理员）。v2.6 追加：在 TroopMemberLevelServiceImpl.getTroopMemberLevelForAIO 返回后，对普通成员空 MemberLevelInfo（rankTitle 空且 isShowRank=false）补 rankTitle（优先 TroopMemberInfo.getSpecialTitleStr()，否则 LV{level} 或“群成员”）、rankId=302、isShowRank=true；并 Hook AIOTroopMemberLevelBlock.h(AIOMsgItem,List) after，当 TIM 传入 payloads=0 导致 z()=false 时主动反射调用 C(msgItem) 强制绑定视图。v2.7 修复：TroopMemberInfo.level 在 TIM 实测为 10315 这类内部值，v2.6 误拼成 LV10315；改为标题优先专属头衔，其次 newRealLevel/realLevel>0 时 LV{n}，否则“群成员”，raw level 仅用于日志。v2.8 追加：Hook com.tencent.mobileqq.aio.msg.c.i(AIOMsgItem) after，按 msgId 去重后调用 ITroopMemberLevelService.sendMemberLevelUpdateEvent(peerUid, senderUid, N())，为缓存命中路径补发刷新事件，触发 TIM 自己的成员等级刷新/重绑，修复先绑定行头衔时有时无。 |
+| `app/src/main/java/com/bt7274/hooks/SystemEmojiHook.kt`（D-07） | `app/src/main/java/me/singleneuron/hook/SystemEmoji.kt`（方法思路参考） | 参考 before 将 `EmotcationConstants.getSingleEmoji(I)I` 与 `getDoubleEmoji(II)I` 结果置 `-1` 的做法，BT7274 以独立 Kotlin 实现并用 `Config.systemEmoji` 默认关闭；未移植 QAux 的 DexKit/框架代码。 |
 
 | `app/src/main/java/com/bt7274/hooks/LinkRouter.kt` + `LinkJumpHook.kt`（v3.4） | `top/xunflash/hook/MiniAppDirectJump.kt`（功能灵感，未复制代码） | QAux 的 MiniAppDirectJump 是长按卡片菜单跳原生 APP + 可配置 packageNames/regex；BT7274 做成更直接的链接路由：面板填写第三方 B 站/小红书国际版包名与 `domain=package` 规则，Hook TIM 的 `ContextWrapper/Activity.startActivity*` 中 ACTION_VIEW http(s) Intent，按 host 匹配后 `setPackage(pkg)` 深链，APP 不处理则 `getLaunchIntentForPackage` 打开主界面，否则回退浏览器；需要 QUERY_ALL_PACKAGES。v3.4.1 追加：同时识别 TIM 文本链接实际启动的 `QQBrowserActivity / QQBrowserDelegationActivity` 等显式浏览器 Intent（从 data/extras 递归提取 http(s) URL）；并通过模块 App 的只读 `ConfigProvider`（content://com.bt7274.config）跨进程读取最新包名配置，绕过 Android 17 / LSPosed 偏好文件 0660 不可读的问题。 |
 
@@ -54,7 +55,39 @@ BT7274（Better TIM）自 v1.4 起以 **AGPL-3.0-only** 发布（见 `LICENSE`�
 
 ### 图标
 
-`app/src/main/res/drawable/ic_*.xml` 由 [google/material-design-icons](https://github.com/google/material-design-icons)（Apache License 2.0）的 24px SVG 转换而来：refresh、arrow_upward、info、check_circle、verified_user、link、chat、tune、groups、science、bug_report、palette、auto_awesome。
+`app/src/main/res/drawable/ic_*.xml` 已改用 [TDesign Icons](https://tdesign.tencent.com/icons) 的 24px SVG 转换而成（npm 包 `tdesign-icons-svg@0.4.8`，MIT License，Copyright (c) 2021-present TDesign）。
+
+- 来源仓库：<https://github.com/Tencent/tdesign-icons>
+- 图标库页面：<https://tdesign.tencent.com/icons>
+- 转换方式：保留 TDesign 的 `currentColor` 描边/填充路径，转换为 Android VectorDrawable（24dp / 24×24 viewport；描边宽度 2、square linecap 按源 SVG 保留），项目内通过 `ImageView` 的 tint 着色。
+- 当前映射（BT7274 drawable → TDesign 图标）：`ic_home`→`home`、`ic_home_filled`→`home-filled`、`ic_apps`→`app`、`ic_apps_filled`→`app-filled`、`ic_link`→`usercase-link`、`ic_link_filled`→`usercase-link-filled`、`ic_bug`→`bug`、`ic_bug_filled`→`bug-filled`、`ic_settings`→`setting`、`ic_settings_filled`→`setting-filled`、`ic_arrow_back`→`arrow-left`、`ic_arrow_up`→`arrow-up`、`ic_auto_awesome`→`star-1`、`ic_chat`→`chat`、`ic_check_circle`→`check-circle`、`ic_chevron_right`→`chevron-right`、`ic_close`→`close`、`ic_error`→`error-circle`、`ic_expand_less`→`chevron-up`、`ic_expand_more`→`chevron-down`、`ic_groups`→`usergroup`、`ic_info`→`info-circle`、`ic_palette`→`palette`、`ic_refresh`→`refresh`、`ic_restore`→`history`、`ic_schedule`→`time`、`ic_science`→`tools`、`ic_search`→`search`、`ic_send`→`send`、`ic_shield`→`user-safety`、`ic_tune`→`adjustment`、`ic_warning`→`error-triangle`。
+- 底部导航未选中使用 outline 版本，选中使用同语义的 filled 版本（home/app/usercase-link/bug/setting 五组），由 `MainActivity.buildBottomNavigation()` 与 `updateNavigationSelection()` 切换 drawable 并保留 tint。
+
+TDesign Icons MIT License 原文：
+
+```text
+MIT License
+
+Copyright (c) 2021-present TDesign
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 
 ### QAuxiliary 中评估过但未纳入的实现（供后续参考）

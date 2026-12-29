@@ -6,6 +6,16 @@ object Changelog {
 
     val entries: List<Entry> = listOf(
         Entry(
+            39L, "5.3.0", "Flagship Evolution 正式版：Android 17 修复、TDesign 图标与运行时增强",
+            """
+            • 修复 Android 17 / LSPosed 新管理器偏好重定向：TIM 启动时先通过已认证 ConfigProvider 同步完整布尔快照，再按真实配置安装 Hook
+            • TDesign Icons 全面替换应用内图标：未选中使用 outline 描边、选中使用 filled 填充；底部导航与 Miuix/Material 双风格同步适配
+            • 精确未读数量在 Android 17 真机通过；NoSeq 用户已自行验证真实 sendStatus==3 场景；新增默认关闭的 D-07「强制系统 Emoji」原型
+            • Hook Runtime / TIM 兼容引擎 / 安全 Updater / 配置依赖与冲突管理文档与测试基线；当前 99 项 JVM 测试、Lint 0 error
+            • 版本 5.3.0（versionCode 39）；更新后请强制停止并重启 TIM
+            """.trimIndent()
+        ),
+        Entry(
             38L, "5.2.0", "UI 2.0 优化版：首页/导航、功能、规则、诊断、设置精修",
             """
             • 首页：压缩全局品牌区/标题/TIM 目标卡；配置与运行状态分行显示；概览标题/摘要优雅截断；底部五栏 Dock 减重，统一图标 22dp/选中 primaryContainer 胶囊；显式 Insets 与 36dp 滚动底部留白

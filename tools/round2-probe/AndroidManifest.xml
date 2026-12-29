@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.bt7274.selftest">
+    <queries>
+        <provider android:authorities="com.bt7274.config" />
+    </queries>
+    <application android:label="BT7274 Round2 Probe">
+        <activity android:name=".ProbeActivity" android:exported="true" />
+    </application>
+    <instrumentation
+        android:name=".SelfCallInstrumentation"
+        android:targetPackage="com.bt7274"
+        android:functionalTest="false"
+        android:handleProfiling="false"
+        android:label="BT7274 Round2 Self UID Probe" />
+</manifest>

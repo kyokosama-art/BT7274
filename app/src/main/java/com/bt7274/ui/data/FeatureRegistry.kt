@@ -5,9 +5,9 @@ import android.content.SharedPreferences
 /**
  * BT7274 UI 2.0 Feature Registry（Stage 3 起唯一数据源）。
  *
- * 数据由 v4.1.1 源码审计生成：33 个 Hook 安装模块 + 41 个布尔开关（其中 debugLog 不绑定 Hook）。
+ * 数据由 v4.1.1 源码审计生成并随 Flagship 阶段扩展：36 个 Hook 安装模块 + 44 个布尔开关（其中 debugLog 不绑定 Hook）。
  * 修改配置 key / 默认值 / 风险 / 依赖时先改 docs/ui2/feature-registry.draft.json 或本文件，
- * 并在 FeatureRegistrySanity 中保持 33 / 41 校验。
+ * 并在 FeatureRegistrySanity 中保持 36 / 44 校验。
  */
 object FeatureRegistry {
     const val TARGET_PACKAGE = "com.tencent.tim"
@@ -158,6 +158,46 @@ object FeatureRegistry {
             scopes = "main",
             mechanism = "清除 MsgRecord.subMsgType 的 8192 闪照位。",
             logTag = "mod:flashpic", applyMode = ApplyMode.TIM_RESTART,
+            ruleDriven = false
+        ),
+        ModuleSpec(
+            id = "disable_big_emoji", hookClass = "DisableBigEmojiHook", title = "关闭大号 Emoji",
+            summary = "仅普通消息发送中的单个大号 Emoji 按普通 Emoji 处理；草稿、转发、合并转发/评论与调试面板保持原生（不转贴纸、不屏蔽 Emoji）",
+            categoryId = "message", icon = "ic_chat",
+            toggleKeys = listOf("disableBigEmoji"),
+            scopes = "main（主进程；与 HookEntry 中 isMain 注册位置一致；类/方法缺失时按安装失败上报）",
+            mechanism = "在已验证的普通发送入口建立每线程嵌套发送上下文；仅上下文有效且原方法返回 true 时，after Hook com.tencent.mobileqq.aio.utils.t.b(String) 将结果改为 false；原返回 false 或异常不处理。草稿/转发/调试等路径不建立上下文。",
+            logTag = "mod:bigemoji", applyMode = ApplyMode.TIM_RESTART,
+            ruleDriven = false
+        ),
+        ModuleSpec(
+            id = "system_emoji", hookClass = "SystemEmojiHook", title = "强制系统 Emoji",
+            summary = "让 QQ 表情编码走系统字形 fallback；仅影响文本渲染，不修改输入内容或消息数据",
+            categoryId = "message", icon = "ic_chat",
+            toggleKeys = listOf("systemEmoji"),
+            scopes = "main",
+            mechanism = "EmotcationConstants.getSingleEmoji(I)I 与 getDoubleEmoji(II)I before 返回 -1，让 QQEmoticonSpanProcessor 走系统 Emoji 字形；默认关闭，需重启 TIM。",
+            logTag = "mod:sysemoji", applyMode = ApplyMode.TIM_RESTART,
+            ruleDriven = false
+        ),
+        ModuleSpec(
+            id = "no_seq_hint", hookClass = "NoSeqHintHook", title = "NoSeq 发送状态提示",
+            summary = "对 TIM 标记为 NoSeq（sendStatus==3）的消息在气泡中显示“可能未成功发送”本地提示",
+            categoryId = "message", icon = "ic_chat",
+            toggleKeys = listOf("noSeqHint"),
+            scopes = "main",
+            mechanism = "AIOBubbleMsgItemVB.Y1 after：读取 MsgRecord.sendStatus，仅 ==3 时在气泡根视图附加带 tag 的 TextView；不改消息、不发送请求。",
+            logTag = "mod:noseq", applyMode = ApplyMode.TIM_RESTART,
+            ruleDriven = false
+        ),
+        ModuleSpec(
+            id = "exact_unread_count", hookClass = "ExactUnreadCountHook", title = "显示精确未读数量",
+            summary = "对已核实的 QUIBadge/widget.b.a 路径显示完整未读整数，不受 99+ 截断；hideTabUnread 仍优先隐藏底栏",
+            categoryId = "ui_clean", icon = "ic_tune",
+            toggleKeys = listOf("exactUnreadCount"),
+            scopes = "main",
+            mechanism = "widget.b.a before 将上限参数提升为 Int.MAX_VALUE；QUIBadge.updateNum after 仅对 >99 覆盖 mText 为完整整数并 invalidate；不改真实计数、不发送请求。",
+            logTag = "mod:unreadcount", applyMode = ApplyMode.TIM_RESTART,
             ruleDriven = false
         ),
         ModuleSpec(
@@ -446,6 +486,34 @@ object FeatureRegistry {
             dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
         ),
         ToggleSpec(
+            key = "disableBigEmoji", title = "关闭大号 Emoji",
+            summary = "仅普通发送中原判定为 true 的单个大号 Emoji 改为按普通 Emoji 处理；不改变草稿、转发、合并转发/评论、调试面板及普通 Emoji/文本。默认关闭，需重启 TIM",
+            risk = Risk.LOW, warning = false, defaultOn = false,
+            categoryId = "message", moduleId = "disable_big_emoji",
+            dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
+        ),
+        ToggleSpec(
+            key = "systemEmoji", title = "强制系统 Emoji",
+            summary = "将 QQ 表情编码映射改为系统字形 fallback；影响经过文本处理器的聊天/输入预览展示，不改输入内容，默认关闭，需重启 TIM",
+            risk = Risk.MEDIUM, warning = false, defaultOn = false,
+            categoryId = "message", moduleId = "system_emoji",
+            dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
+        ),
+        ToggleSpec(
+            key = "noSeqHint", title = "NoSeq 发送状态提示",
+            summary = "仅对 sendStatus==3 的消息在气泡显示本地提示；不改消息数据、不发网络请求。默认关闭，需重启 TIM",
+            risk = Risk.LOW, warning = false, defaultOn = false,
+            categoryId = "message", moduleId = "no_seq_hint",
+            dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
+        ),
+        ToggleSpec(
+            key = "exactUnreadCount", title = "显示精确未读数量",
+            summary = "已核实的 QUIBadge 路径显示完整未读数（不显示 99+）；hideTabUnread 隐藏底栏仍优先；默认关闭，需重启 TIM",
+            risk = Risk.MEDIUM, warning = false, defaultOn = false,
+            categoryId = "ui_clean", moduleId = "exact_unread_count",
+            dependsOn = listOf(), applyMode = ApplyMode.TIM_RESTART
+        ),
+        ToggleSpec(
             key = "accurateGagTime", title = "被禁言剩余时间精确到秒",
             summary = "TroopGagUtils.remainingTimeToStringCountDown 自定义输出",
             risk = Risk.LOW, warning = false, defaultOn = true,
@@ -717,7 +785,7 @@ object FeatureRegistry {
 
     fun modulesWithRisk(): List<ModuleSpec> = modules.filter { m -> m.toggleKeys.any { toggleByKey[it]?.warning == true } }
 
-    /** debugLog 不绑定 Hook，但属于 41 个配置项；功能中心作为独立配置卡片展示，不计入 33 个 Hook 模块。 */
+    /** debugLog 不绑定 Hook，但属于 44 个配置项；功能中心作为独立配置卡片展示，不计入 36 个 Hook 模块。 */
     val standaloneEntry: ModuleSpec = ModuleSpec(
         id = "debug_log", hookClass = "", title = "调试日志",
         summary = "在 LSPosed 日志输出 [BT7274][D] 详细日志；Config 在 TIM 启动时读取，需重启生效",

@@ -1,6 +1,8 @@
 package com.bt7274
 
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
@@ -13,7 +15,9 @@ import com.bt7274.hooks.CardFallbackHook
 import com.bt7274.hooks.ChannelProxyHook
 import com.bt7274.hooks.ChatInputHintHook
 import com.bt7274.hooks.DisableCrashReportHook
+import com.bt7274.hooks.DisableBigEmojiHook
 import com.bt7274.hooks.DisableLeftSwipeVibrateHook
+import com.bt7274.hooks.ExactUnreadCountHook
 import com.bt7274.hooks.FeatureUnlockHook
 import com.bt7274.hooks.GalleryBgHook
 import com.bt7274.hooks.HideFrameTabUnreadHook
@@ -24,6 +28,7 @@ import com.bt7274.hooks.IdentityHook
 import com.bt7274.hooks.LinkJumpHook
 import com.bt7274.hooks.MiniAppHook
 import com.bt7274.hooks.NoAppletHook
+import com.bt7274.hooks.NoSeqHintHook
 import com.bt7274.hooks.OffRelationshipHook
 import com.bt7274.hooks.QZoneAdHook
 import com.bt7274.hooks.QZoneVipTipHook
@@ -33,6 +38,7 @@ import com.bt7274.hooks.RemoveSelectedMediaHook
 import com.bt7274.hooks.RemoveShareLimitHook
 import com.bt7274.hooks.ShowAccurateGaggedTimeHook
 import com.bt7274.hooks.SortAtListHook
+import com.bt7274.hooks.SystemEmojiHook
 import com.bt7274.hooks.TimEntryHook
 import com.bt7274.hooks.TimProfileSelectableHook
 import com.bt7274.hooks.TroopTitleUnlockHook
@@ -50,6 +56,8 @@ import com.bt7274.hooks.YearReportHook
  */
 class HookEntry : IXposedHookLoadPackage {
 
+    @Volatile private var modulesInstalled = false
+
     override fun handleLoadPackage(lpparam: LoadPackageParam) {
         if (lpparam.packageName != Config.TARGET_PKG) return
 
@@ -58,8 +66,7 @@ class HookEntry : IXposedHookLoadPackage {
 
         Config.init(null)
         Telemetry.setProc(proc)
-        Telemetry.reportApplied(Config.snapshot())
-        Telemetry.info("boot", "BT7274 v${Telemetry.MODULE_VERSION} 加载 · proc=$proc")
+        Telemetry.info("boot", "BT7274 v${Telemetry.MODULE_VERSION} 加载入口 · proc=$proc")
         // 遥测兜底：Application.onCreate 后拿到 Context 再上报心跳并 flush 队列（hook 安装期间先入内存队列）
         L.safe("telemetry-attach") {
             XposedHelpers.findAndHookMethod(
@@ -70,9 +77,34 @@ class HookEntry : IXposedHookLoadPackage {
                     }
                 })
         }
-        L.log("BT7274 v${Telemetry.MODULE_VERSION} load proc=$proc  id=${Config.identity} feat=${Config.featureUnlock} " +
-                "card=${Config.cardFallback} recall=${Config.antiRecall} " +
-                "ark=${Config.arkClickBypass} ua=${Config.fixWebViewUa}")
+        // 配置依赖真实 TIM Context：Android 17 / LSPosed 新管理器下 XSharedPreferences 读不到
+        // apexdata 中的 App 私有偏好，必须先在 attachBaseContext 用已认证只读 Provider 同步，
+        // 再按真实配置安装 Hook；否则会按默认值漏装用户开启的模块。
+        L.safe("config-bootstrap") {
+            XposedHelpers.findAndHookMethod(
+                ContextWrapper::class.java, "attachBaseContext", Context::class.java,
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(p: MethodHookParam) {
+                        if (p.thisObject !is Application) return
+                        if (modulesInstalled) return
+                        val base = p.args?.firstOrNull() as? Context ?: return
+                        val providerSynced = runCatching { Config.syncConfigFromProvider(base) }.getOrDefault(false)
+                        L.safe("config-link") { Config.syncLinkConfig(base) }
+                        Telemetry.reportApplied(Config.snapshot())
+                        Telemetry.info("boot", "BT7274 v${Telemetry.MODULE_VERSION} 启动配置 · proc=$proc · providerConfig=$providerSynced")
+                        L.log("BT7274 v${Telemetry.MODULE_VERSION} load proc=$proc providerConfig=$providerSynced " +
+                                "id=${Config.identity} feat=${Config.featureUnlock} " +
+                                "card=${Config.cardFallback} recall=${Config.antiRecall} " +
+                                "ark=${Config.arkClickBypass} ua=${Config.fixWebViewUa}")
+                        modulesInstalled = true
+                        installModules(proc, cl)
+                    }
+                })
+        }
+    }
+
+    /** 在 Application.attachBaseContext 之后、onCreate 之前按已同步的 Config 安装模块。 */
+    private fun installModules(proc: String, cl: ClassLoader) {
 
         // 主进程：全部模块
         // :MSF（网络/长连）与 :qzone / :mini*（容器进程）：仅身份与开关类 Hook
@@ -118,6 +150,19 @@ class HookEntry : IXposedHookLoadPackage {
             if (Config.chatInputHint) Telemetry.runHook("input_hint", "mod:inputhint", proc) { ChatInputHintHook.install(cl) }
             if (Config.hideTabUnread) Telemetry.runHook("hide_tab_unread", "mod:tabunread", proc) { HideFrameTabUnreadHook.install(cl) }
             if (Config.flashPicAsImage) Telemetry.runHook("flash_pic", "mod:flashpic", proc) { FlashPicHook.install(cl) }
+            // 与其余 AIO 发送模块同处 isMain 块：仅在 TIM 主进程安装；类/方法缺失由 Telemetry.runHook 记录 ERROR。
+            if (Config.disableBigEmoji) {
+                Telemetry.runHook("disable_big_emoji", "mod:bigemoji", proc) { DisableBigEmojiHook.install(cl) }
+            }
+            if (Config.systemEmoji) {
+                Telemetry.runHook("system_emoji", "mod:sysemoji", proc) { SystemEmojiHook.install(cl) }
+            }
+            if (Config.noSeqHint) {
+                Telemetry.runHook("no_seq_hint", "mod:noseq", proc) { NoSeqHintHook.install(cl) }
+            }
+            if (Config.exactUnreadCount) {
+                Telemetry.runHook("exact_unread_count", "mod:unreadcount", proc) { ExactUnreadCountHook.install(cl) }
+            }
             if (Config.miniAppToLink || Config.miniAppBrowser) Telemetry.runHook("miniapp", "mod:miniapp", proc) { MiniAppHook.install(cl) }
             if (Config.noApplet) Telemetry.runHook("no_applet", "mod:noapplet", proc) { NoAppletHook.install() }
             if (Config.removeSelectedMediaLimit) Telemetry.runHook("media_limit", "mod:medialimit", proc) { RemoveSelectedMediaHook.install(cl) }
@@ -161,4 +206,5 @@ class HookEntry : IXposedHookLoadPackage {
             Telemetry.runHook("anti_recall", "mod:recall-direct", proc) { AntiRecallHook.install(cl) }
         }
     }
+
 }
