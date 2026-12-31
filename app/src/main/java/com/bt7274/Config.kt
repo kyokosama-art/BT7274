@@ -243,6 +243,26 @@ object Config {
         }
     }
 
+    /**
+     * 只刷新「隐藏底栏未读数」一个开关，供已安装的动态 Hook 在运行中响应用户修改。
+     * 读取仍走已认证 Provider 的完整快照校验，但不改动其它静态 Hook 的配置，
+     * 避免热更新造成“配置已变但对应 Hook 未安装”的半生效状态。
+     */
+    fun syncHideTabUnreadFromProvider(ctx: Context?): Boolean {
+        if (ctx == null) return false
+        return try {
+            val uri = android.net.Uri.parse("content://com.bt7274.config")
+            val b = ctx.contentResolver.call(uri, "config", null, null) ?: return false
+            if (!b.getBoolean("_config_snapshot_v1", false)) return false
+            val value = b.get("hideTabUnread") as? Boolean ?: return false
+            hideTabUnread = value
+            true
+        } catch (t: Throwable) {
+            L.dbg("Config.syncHideTabUnreadFromProvider failed: $t")
+            false
+        }
+    }
+
     private fun applyToggles(values: Map<String, Boolean>) {
         for ((key, value) in values) {
             when (key) {

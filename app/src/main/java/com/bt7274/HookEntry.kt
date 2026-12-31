@@ -88,6 +88,7 @@ class HookEntry : IXposedHookLoadPackage {
                         if (p.thisObject !is Application) return
                         if (modulesInstalled) return
                         val base = p.args?.firstOrNull() as? Context ?: return
+                        ConfigRuntime.appContext = base.applicationContext ?: base
                         val providerSynced = runCatching { Config.syncConfigFromProvider(base) }.getOrDefault(false)
                         L.safe("config-link") { Config.syncLinkConfig(base) }
                         Telemetry.reportApplied(Config.snapshot())
@@ -148,7 +149,13 @@ class HookEntry : IXposedHookLoadPackage {
             if (Config.unlockLeftSlip) Telemetry.runHook("left_slip", "mod:leftslip", proc) { UnlockLeftSlipHook.install(cl) }
             if (Config.accurateGagTime) Telemetry.runHook("gag_time", "mod:gagtime", proc) { ShowAccurateGaggedTimeHook.install(cl) }
             if (Config.chatInputHint) Telemetry.runHook("input_hint", "mod:inputhint", proc) { ChatInputHintHook.install(cl) }
-            if (Config.hideTabUnread) Telemetry.runHook("hide_tab_unread", "mod:tabunread", proc) { HideFrameTabUnreadHook.install(cl) }
+            if (Config.hideTabUnread) {
+                Telemetry.runHook("hide_tab_unread", "mod:tabunread", proc) { HideFrameTabUnreadHook.install(cl) }
+            } else {
+                // 动态条件钩子预装但不注入遥测，避免关闭状态下把模块误报为 INSTALLED；
+                // 用户在运行中重新打开时只需刷新配置即可生效，无需重启 TIM。
+                L.safe("mod:tabunread-preinstall") { HideFrameTabUnreadHook.install(cl) }
+            }
             if (Config.flashPicAsImage) Telemetry.runHook("flash_pic", "mod:flashpic", proc) { FlashPicHook.install(cl) }
             // 与其余 AIO 发送模块同处 isMain 块：仅在 TIM 主进程安装；类/方法缺失由 Telemetry.runHook 记录 ERROR。
             if (Config.disableBigEmoji) {
